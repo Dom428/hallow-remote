@@ -1,4 +1,4 @@
-﻿// Hallow Remote - your phone as a remote for the Hallow apps: Mixer sliders and mic, Hub games, Clips, Vault, Overlay, Toolkit game session, PC stats and power.
+// Hallow Remote - your phone as a remote for the Hallow apps: Mixer sliders and mic, Hub games, Clips, Vault, Overlay, Toolkit game session, PC stats and power.
 // The PC side is this small tray app; the phone side is a web page you add to your home screen.
 using System;
 using System.Collections.Generic;
@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.21.0.0")]
-[assembly: AssemblyFileVersion("1.21.0.0")]
+[assembly: AssemblyVersion("1.22.0.0")]
+[assembly: AssemblyFileVersion("1.22.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.21";
+        public const string Version = "1.22";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -60,7 +60,7 @@ namespace HallowRemote
         public static readonly Dictionary<string, string> LightMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
             { "#16121C", Look.LBg }, { "#211B2A", Look.LPanel }, { "#2E2639", Look.LPanel2 }, { "#3A3248", Look.LBorder }, { "#ECE8F4", Look.LText }, { "#8F88A0", Look.LMuted },
             { "#C8414B", Look.LRed }, { "#E05A64", "#A82A35" }, { "#2A2333", Look.LPanel2 }, { "#55496A", "#B9AED0" }, { "#FEFEFE", "#1E1A26" }, { "#58566A", "#7F7890" },
-            { "#CDCAD6", "#FFFFFF" }, { "#6ED28C", Look.LGreen }, { "#241E2E", Look.LPanel }, { "#1A1522", Look.LPanel }, { "#A98BE0", Look.LLilac }, { "#F0BE5A", Look.LAmber } };
+            { "#CDCAD6", "#FFFFFF" }, { "#6ED28C", Look.LGreen }, { "#241E2E", Look.LPanel }, { "#1A1522", Look.LPanel }, { "#A98BE0", Look.LLilac }, { "#F0BE5A", Look.LAmber }, { "#CFC8DC", "#423B50" } };   // v1.22: + the soft text of ghost buttons and pills
         public static void LoadTheme(Application app)
         {
             string xaml;
@@ -91,7 +91,7 @@ namespace HallowRemote
         readonly RemoteSettings S = RemoteSettings.Load();
         readonly Server server;
         readonly bool startHidden; bool exiting, toldTray, paused, hubHosts, balloonOwn;
-        Image qr; TextBlock link, state, log, httpsText; TextBox httpsCmd; Border httpsNote; WF.NotifyIcon tray; StackPanel netChips;
+        Image qr; TextBlock link, state, log, httpsText; TextBox httpsCmd; Border httpsNote; WF.NotifyIcon tray; Panel netChips;
 
         public MainWindow(bool hidden)
         {
@@ -173,52 +173,76 @@ namespace HallowRemote
             return Imaging.CreateBitmapSourceFromHIcon(ico.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
         }
 
-        // v1.19: a compact window - the essentials on top (code, link, on / off, your phone), everything else in sections that open
-        // when you click them (Phone permissions, Apps, Files, Advanced, Help). Fits a 1366x768 screen; the size you give it is remembered.
+        // v1.22: a cleaner, calmer look (Hallow Hub 2.28) - text tabs for the pages (Phone, Permissions, Apps, Files, Settings, Help),
+        // cards without lines, quiet ghost buttons, and one accent action per page. Everything from the v1.19 sections is still there.
         CheckBox onSwitch; TextBlock phoneLine;
-        StackPanel Section(StackPanel parent, string title, string summary, bool open)
+        string page = "phone";
+        readonly Dictionary<string, ToggleButton> tabs = new Dictionary<string, ToggleButton>();
+        readonly Dictionary<string, UIElement> pages = new Dictionary<string, UIElement>();
+        ScrollViewer pageHost;
+        static readonly string[][] Pages = { new[] { "phone", "PHONE" }, new[] { "permissions", "PERMISSIONS" }, new[] { "apps", "APPS" }, new[] { "files", "FILES" }, new[] { "settings", "SETTINGS" }, new[] { "help", "HELP" } };
+        public void ShowPage(string name)
         {
-            var body = new StackPanel { Margin = new Thickness(14, 2, 0, 6), Visibility = open ? Visibility.Visible : Visibility.Collapsed };
-            var head = new Button { Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 6, 0, 0) };
-            var ht = new TextBlock(); var arrow = new System.Windows.Documents.Run(open ? "▾  " : "▸  ");
-            ht.Inlines.Add(arrow); ht.Inlines.Add(new System.Windows.Documents.Run(title) { FontWeight = FontWeights.SemiBold });
-            if (summary != null) ht.Inlines.Add(new System.Windows.Documents.Run("   " + summary) { Foreground = (Brush)FindResource("Muted"), FontSize = 11.5 });
-            head.Content = ht; head.SizeChanged += (s, e) => ht.Width = Math.Max(0, head.ActualWidth - 24);   // left-aligned, whatever the button template does
-            head.Click += (s, e) => { var on = body.Visibility != Visibility.Visible; body.Visibility = on ? Visibility.Visible : Visibility.Collapsed; arrow.Text = on ? "▾  " : "▸  "; };
-            parent.Children.Add(head); parent.Children.Add(body);
-            return body;
+            if (!pages.ContainsKey(name)) name = "phone";
+            page = name;
+            foreach (var t in tabs) t.Value.IsChecked = t.Key == name;
+            if (pageHost != null) { pageHost.Content = pages[name]; pageHost.ScrollToTop(); }
         }
+        // a small UPPERCASE section label (Muted, semibold)
+        TextBlock Head(string text, double top = 20) { return new TextBlock { Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, top, 0, 8) }; }
         TextBlock Muted(string text, double size = 11.5) { return new TextBlock { Text = text, Foreground = (Brush)FindResource("Muted"), FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) }; }
+        // a card: the Panel surface, no line
+        Border Card(UIElement child, double top = 0) { return new Border { Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(16), Margin = new Thickness(0, top, 0, 0), Child = child }; }
+        StackPanel Page() { return new StackPanel { Margin = new Thickness(24, 8, 24, 24) }; }
+        Button Ghost(string text) { return new Button { Content = text, Style = (Style)FindResource("Ghost") }; }
 
         UIElement Build()
         {
-            var sp = new StackPanel { Margin = new Thickness(20, 12, 20, 16) };
-            var title = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-            try { title.Children.Add(new Image { Source = AppIcon(), Width = 26, Height = 26, Margin = new Thickness(0, 0, 8, 0) }); } catch { }
-            title.Children.Add(new TextBlock { Text = "HALLOW", FontSize = 19, FontWeight = FontWeights.Bold, Foreground = B(Program.AccentText), VerticalAlignment = VerticalAlignment.Center });
-            title.Children.Add(new TextBlock { Text = " REMOTE", FontSize = 19, FontWeight = FontWeights.Light, VerticalAlignment = VerticalAlignment.Center });
+            tabs.Clear(); pages.Clear();
+            var root = new DockPanel();
+            // ---- the top bar: the name, "Update to vX" when GitHub has a newer Hallow Remote, then the text tabs
+            var top = new StackPanel(); DockPanel.SetDock(top, Dock.Top);
+            var head = new DockPanel { Margin = new Thickness(20, 14, 16, 2) };
             // v1.7: "Update to vX" appears here when GitHub has a newer Hallow Remote
-            updateBtn = new Button { Style = (Style)FindResource("Accent"), Visibility = pending != null ? Visibility.Visible : Visibility.Collapsed, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            updateBtn = new Button { Style = (Style)FindResource("Accent"), Visibility = pending != null ? Visibility.Visible : Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             if (pending != null) updateBtn.Content = "Update to v" + pending.Version.ToString(2);
             updateBtn.Click += (s, e) => InstallUpdate();
-            title.Children.Add(updateBtn);
-            sp.Children.Add(title);
-            // ---- the essentials: the code, the link, on / off, your phone
-            var row = new DockPanel();
-            var qrBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(8), Width = 168, Height = 168, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
+            DockPanel.SetDock(updateBtn, Dock.Right); head.Children.Add(updateBtn);
+            var title = new StackPanel { Orientation = Orientation.Horizontal };
+            try { title.Children.Add(new Image { Source = AppIcon(), Width = 24, Height = 24, Margin = new Thickness(0, 0, 10, 0) }); } catch { }
+            title.Children.Add(new TextBlock { Text = "HALLOW", FontSize = 17, FontWeight = FontWeights.Bold, Foreground = B(Program.AccentText), VerticalAlignment = VerticalAlignment.Center });
+            title.Children.Add(new TextBlock { Text = " REMOTE", FontSize = 17, FontWeight = FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(title);
+            top.Children.Add(head);
+            var tabRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 0) };
+            foreach (var p in Pages)
+            {
+                var key = p[0]; var t = new ToggleButton { Content = p[1], Style = (Style)FindResource("Tab") };
+                t.Click += (s, e) => ShowPage(key);
+                tabs[key] = t; tabRow.Children.Add(t);
+            }
+            top.Children.Add(new Border { Child = tabRow, BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 0, 0, 1) });
+            root.Children.Add(top);
+            pageHost = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            root.Children.Add(pageHost);
+
+            // ---- Phone: the code, the link, on / off, your phone, how it's reached, HTTPS
+            var ph = Page();
+            var pair = new DockPanel();
+            var qrBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(8), Padding = new Thickness(6), Width = 152, Height = 152, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top };
             qr = new Image { Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(qr, BitmapScalingMode.NearestNeighbor);
-            qrBox.Child = qr; DockPanel.SetDock(qrBox, Dock.Left); row.Children.Add(qrBox);
+            qrBox.Child = qr; DockPanel.SetDock(qrBox, Dock.Left); pair.Children.Add(qrBox);
             var info = new StackPanel();
-            info.Children.Add(new TextBlock { Text = "Scan with your phone's camera", FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
+            info.Children.Add(new TextBlock { Text = "Scan with your phone's camera", FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
             info.Children.Add(Muted("Then \"Add to Home screen\" so it opens like an app.", 12));
-            link = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Text"), Margin = new Thickness(0, 4, 0, 8) };
+            link = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Soft"), Margin = new Thickness(0, 6, 0, 12) };
             info.Children.Add(link);
             var btns = new WrapPanel();
-            var copy = new Button { Content = "Copy link", Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 6, 6) };
+            var copy = new Button { Content = "Copy link", Style = (Style)FindResource("Accent"), Margin = new Thickness(0, 0, 6, 6) };
             copy.Click += (s, e) => { if (server.Link != null) { Clipboard.SetText(server.Link); state.Text = "Link copied."; } };
-            var open = new Button { Content = "Open on this PC", Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 6, 6) };
+            var open = Ghost("Open on this PC"); open.Margin = new Thickness(0, 0, 2, 6);
             open.Click += (s, e) => { if (server.Link != null) try { System.Diagnostics.Process.Start(server.Link); } catch { } };
-            var renew = new Button { Content = "New link", Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 6, 6), ToolTip = "Makes a new secret link - the old one stops working (scan the new code)" };
+            var renew = Ghost("New link"); renew.Margin = new Thickness(0, 0, 0, 6); renew.ToolTip = "Makes a new secret link - the old one stops working (scan the new code)";
             renew.Click += (s, e) =>
             {
                 if (MessageBox.Show(this, "Make a new link? The old one stops working right away, so you'll scan the new code on your phone.", "Hallow Remote", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
@@ -226,120 +250,170 @@ namespace HallowRemote
             };
             btns.Children.Add(copy); btns.Children.Add(open); btns.Children.Add(renew);
             info.Children.Add(btns);
-            onSwitch = new CheckBox { Content = new TextBlock { Text = "Remote on (your phone can reach this PC)" }, IsChecked = !paused, Style = (Style)FindResource("Switch") };
+            pair.Children.Add(info);
+            ph.Children.Add(Card(pair, 12));
+            onSwitch = new CheckBox { Content = new TextBlock { Text = "Remote on (your phone can reach this PC)", TextWrapping = TextWrapping.Wrap }, IsChecked = !paused, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 16, 0, 2) };
             onSwitch.Click += (s, e) => { if ((onSwitch.IsChecked == true) == paused) Invoke("pause"); onSwitch.IsChecked = !paused; };
-            info.Children.Add(onSwitch);
-            phoneLine = new TextBlock { Foreground = (Brush)FindResource("Muted"), FontSize = 12 };
-            info.Children.Add(phoneLine);
-            row.Children.Add(info);
-            sp.Children.Add(row);
-            state = new TextBlock { Margin = new Thickness(0, 10, 0, 2), TextWrapping = TextWrapping.Wrap };
-            sp.Children.Add(state);
-            log = new TextBlock { Foreground = (Brush)FindResource("Muted"), FontSize = 12, TextWrapping = TextWrapping.Wrap };
-            sp.Children.Add(log);
-            // network, in one line
-            var nrow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-            nrow.Children.Add(new TextBlock { Text = "Reach it", Width = 70, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }); DockPanel.SetDock(nrow.Children[0], Dock.Left);
-            netChips = new StackPanel { Orientation = Orientation.Horizontal };
+            ph.Children.Add(onSwitch);
+            phoneLine = new TextBlock { Foreground = (Brush)FindResource("Muted"), FontSize = 11.5, Margin = new Thickness(52, 0, 0, 0) };
+            ph.Children.Add(phoneLine);
+            state = new TextBlock { Margin = new Thickness(0, 12, 0, 2), TextWrapping = TextWrapping.Wrap };
+            ph.Children.Add(state);
+            log = new TextBlock { Foreground = (Brush)FindResource("Muted"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+            ph.Children.Add(log);
+            // how your phone reaches it
+            ph.Children.Add(Head("Reach it"));
+            netChips = new WrapPanel();
             foreach (var o in new[] { Tuple.Create("tailscale", "Anywhere (Tailscale)"), Tuple.Create("lan", "Home Wi-Fi only") })
             {
-                var key = o.Item1; var c = new ToggleButton { Content = o.Item2, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 6, 0), IsChecked = S.Network == key, Padding = new Thickness(10, 4, 10, 4) };
+                var key = o.Item1; var c = new ToggleButton { Content = o.Item2, Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 6, 0), IsChecked = S.Network == key };
                 c.Click += (s, e) => { S.Network = key; S.Save(); foreach (ToggleButton x in netChips.Children) x.IsChecked = x == c; server.Start(); ShowLink(); };
                 netChips.Children.Add(c);
             }
-            nrow.Children.Add(netChips); sp.Children.Add(nrow);
+            ph.Children.Add(netChips);
             // v1.3: HTTPS - one line, the steps behind "How"
             var hn = new StackPanel();
             var hHead = new DockPanel();
-            var how = new Button { Content = "How", Style = (Style)FindResource("Btn"), Padding = new Thickness(10, 2, 10, 2) }; DockPanel.SetDock(how, Dock.Right); hHead.Children.Add(how);
+            var how = Ghost("How"); how.Margin = new Thickness(8, 0, 0, 0); how.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(how, Dock.Right); hHead.Children.Add(how);
             hHead.Children.Add(new TextBlock { Text = "HTTPS is off - needed for Keys and Authenticator on the phone.", VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
             hn.Children.Add(hHead);
-            var steps = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 0, 0) };
-            httpsText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 0, 0, 6) };
+            var steps = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 8, 0, 0) };
+            httpsText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 0, 0, 8) };
             steps.Children.Add(httpsText);
-            httpsCmd = new TextBox { IsReadOnly = true, FontFamily = new FontFamily("Consolas"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Background = Look.IsLight ? B(Look.LPanel2) : B("#1A1522"), Foreground = B("#ECE8F4"), BorderThickness = new Thickness(0), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 6) };
+            httpsCmd = new TextBox { IsReadOnly = true, FontFamily = new FontFamily("Consolas"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Background = (Brush)FindResource("Bg"), Foreground = (Brush)FindResource("Text"), BorderThickness = new Thickness(0), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 0, 8) };
             steps.Children.Add(httpsCmd);
-            var copyCmd = new Button { Content = "Copy command", Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Left };
+            var copyCmd = Ghost("Copy command"); copyCmd.HorizontalAlignment = HorizontalAlignment.Left; copyCmd.Margin = new Thickness(-10, 0, 0, 0);
             copyCmd.Click += (s, e) => { try { Clipboard.SetText(httpsCmd.Text); state.Text = "Command copied - paste it into PowerShell after turning on HTTPS in Tailscale."; } catch { } };
             steps.Children.Add(copyCmd); hn.Children.Add(steps);
             how.Click += (s, e) => steps.Visibility = steps.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-            httpsNote = new Border { Child = hn, Background = B("#211B2A"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 10, 0, 4) };
-            sp.Children.Add(httpsNote);
-            // ---- Phone permissions (all off by default)
-            int allowed = (S.AllowInput ? 1 : 0) + (S.AllowClipboard ? 1 : 0) + (S.AllowPeek ? 1 : 0) + (S.AllowUpload ? 1 : 0);
-            var perm = Section(sp, "Phone permissions", allowed == 0 ? "all off" : allowed + " on", false);
+            httpsNote = Card(hn, 20); httpsNote.Padding = new Thickness(16, 10, 10, 10);
+            ph.Children.Add(httpsNote);
+            pages["phone"] = ph;
+
+            // ---- Permissions (all off by default)
+            var perm = Page();
+            perm.Children.Add(Head("What your phone may do", 12));
+            perm.Children.Add(Muted("Each one is off until you turn it on here. Pausing the remote stops them all.", 12));
             Action<StackPanel, string, bool, Action<bool>> sw = (into, text, on, set) =>
             {
-                var c = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = (Style)FindResource("Switch") };
+                var c = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 8, 0, 8) };
                 c.Click += (s, e) => { set(c.IsChecked == true); S.Save(); }; into.Children.Add(c);
             };
+            var permList = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
             // v1.7: trackpad and keyboard from the phone - off by default, with a clear warning
-            sw(perm, "Mouse and keyboard (the Mouse page)", S.AllowInput, v => { S.AllowInput = v; S.Save(); server.Changed(); inputWarn.Visibility = v ? Visibility.Visible : Visibility.Collapsed; });
+            sw(permList, "Mouse and keyboard (the Mouse page)", S.AllowInput, v => { S.AllowInput = v; S.Save(); server.Changed(); inputWarn.Visibility = v ? Visibility.Visible : Visibility.Collapsed; });
             inputWarn = new TextBlock { Text = "Anyone with your link can now use the mouse and type here. Pause the remote also stops it.",
-                Foreground = B("#F0BE5A"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(50, -2, 0, 6), Visibility = S.AllowInput ? Visibility.Visible : Visibility.Collapsed };
-            perm.Children.Add(inputWarn);
+                Foreground = B("#F0BE5A"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(52, -4, 0, 6), Visibility = S.AllowInput ? Visibility.Visible : Visibility.Collapsed };
+            permList.Children.Add(inputWarn);
             // v1.9: clipboard and screen peek - both off by default
-            sw(perm, "Send text to this PC's clipboard", S.AllowClipboard, v => { S.AllowClipboard = v; S.Save(); server.Changed(); });
-            sw(perm, "Screen peek (one picture each time you ask)", S.AllowPeek, v => { S.AllowPeek = v; S.Save(); server.Changed(); peekWarn.Visibility = v ? Visibility.Visible : Visibility.Collapsed; });
+            sw(permList, "Send text to this PC's clipboard", S.AllowClipboard, v => { S.AllowClipboard = v; S.Save(); server.Changed(); });
+            sw(permList, "Screen peek (one picture each time you ask)", S.AllowPeek, v => { S.AllowPeek = v; S.Save(); server.Changed(); peekWarn.Visibility = v ? Visibility.Visible : Visibility.Collapsed; });
             peekWarn = new TextBlock { Text = "The picture shows whatever is on your main screen. This PC tells you each time.",
-                Foreground = B("#F0BE5A"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(50, -2, 0, 6), Visibility = S.AllowPeek ? Visibility.Visible : Visibility.Collapsed };
-            perm.Children.Add(peekWarn);
+                Foreground = B("#F0BE5A"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(52, -4, 0, 6), Visibility = S.AllowPeek ? Visibility.Visible : Visibility.Collapsed };
+            permList.Children.Add(peekWarn);
             // v1.11: files from the phone into Downloads\Hallow Remote (off by default)
-            var upSw = new CheckBox { Content = new TextBlock { Text = "Receive files (into Downloads\\Hallow Remote)", TextWrapping = TextWrapping.Wrap }, IsChecked = S.AllowUpload, Style = (Style)FindResource("Switch") };
-            perm.Children.Add(upSw);
-            var upRow = new WrapPanel { Margin = new Thickness(50, 0, 0, 6), Visibility = S.AllowUpload ? Visibility.Visible : Visibility.Collapsed };
-            upRow.Children.Add(new TextBlock { Text = "Up to", Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            var upSw = new CheckBox { Content = new TextBlock { Text = "Receive files (into Downloads\\Hallow Remote)", TextWrapping = TextWrapping.Wrap }, IsChecked = S.AllowUpload, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 8, 0, 8) };
+            permList.Children.Add(upSw);
+            var upRow = new WrapPanel { Margin = new Thickness(52, -2, 0, 6), Visibility = S.AllowUpload ? Visibility.Visible : Visibility.Collapsed };
+            upRow.Children.Add(new TextBlock { Text = "Up to", Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             var sizes = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var mb in new[] { 50, 200, 1024, 4096 })
             {
-                var v = mb; var c = new ToggleButton { Content = mb < 1024 ? mb + " MB" : (mb / 1024) + " GB", Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 3, 10, 3), IsChecked = S.UploadMaxMB == mb };
+                var v = mb; var c = new ToggleButton { Content = mb < 1024 ? mb + " MB" : (mb / 1024) + " GB", Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(10, 4, 10, 4), IsChecked = S.UploadMaxMB == mb };
                 c.Click += (s, e) => { S.UploadMaxMB = v; S.Save(); foreach (ToggleButton x in sizes.Children) x.IsChecked = x == c; server.Changed(); };
                 sizes.Children.Add(c);
             }
             upRow.Children.Add(sizes);
-            var openDl = new Button { Content = "Open the folder", Style = (Style)FindResource("Btn"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(8, 0, 0, 0) };
+            var openDl = Ghost("Open the folder"); openDl.Margin = new Thickness(4, 0, 0, 0);
             openDl.Click += (s, e) => { try { System.IO.Directory.CreateDirectory(Files.UploadDir); System.Diagnostics.Process.Start("explorer.exe", "\"" + Files.UploadDir + "\""); } catch { } };
             upRow.Children.Add(openDl);
-            perm.Children.Add(upRow);
+            permList.Children.Add(upRow);
             upSw.Click += (s, e) => { S.AllowUpload = upSw.IsChecked == true; S.Save(); server.Changed(); upRow.Visibility = S.AllowUpload ? Visibility.Visible : Visibility.Collapsed; };
+            perm.Children.Add(permList);
+            pages["permissions"] = perm;
+
             // ---- v1.8: apps your phone can open - chosen here only; the phone sees their names, never paths
-            int nApps; lock (S) nApps = S.Launchers.Count;
-            var apps = Section(sp, "Apps your phone can open", nApps == 0 ? "none" : nApps.ToString(), false);
-            var addApp = new Button { Content = "Add an app", Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) }; addApp.Click += (s, e) => AddLauncher();
-            apps.Children.Add(addApp);
-            appsList = new StackPanel(); apps.Children.Add(appsList); RefreshApps();
-            // ---- v1.11: the "Send to phone" list (drag files onto the window works with the section closed too)
-            var files = Section(sp, "Send files to your phone", "or drag them onto this window", false);
-            var addOut = new Button { Content = "Add a file", Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) }; addOut.Click += (s, e) => PickOutgoing();
-            files.Children.Add(addOut);
-            outList = new StackPanel(); files.Children.Add(outList); RefreshOutbox();
-            // ---- Advanced
-            var adv = Section(sp, "Advanced", null, false);
+            var apps = Page();
+            var appsHead = new DockPanel { Margin = new Thickness(0, 12, 0, 8) };
+            var addApp = new Button { Content = "Add an app", Style = (Style)FindResource("Accent"), VerticalAlignment = VerticalAlignment.Center }; addApp.Click += (s, e) => AddLauncher();
+            DockPanel.SetDock(addApp, Dock.Right); appsHead.Children.Add(addApp);
+            var ah = Head("Apps your phone can open", 0); ah.VerticalAlignment = VerticalAlignment.Center; ah.Margin = new Thickness(0); appsHead.Children.Add(ah);
+            apps.Children.Add(appsHead);
+            apps.Children.Add(Muted("Your phone shows them under Open on your PC - their names only, never where they are.", 12));
+            appsList = new StackPanel { Margin = new Thickness(0, 10, 0, 0) }; apps.Children.Add(appsList); RefreshApps();
+            pages["apps"] = apps;
+
+            // ---- v1.11: the "Send to phone" list (dragging files onto the window works on every page)
+            var files = Page();
+            var filesHead = new DockPanel { Margin = new Thickness(0, 12, 0, 8) };
+            var addOut = new Button { Content = "Add a file", Style = (Style)FindResource("Accent"), VerticalAlignment = VerticalAlignment.Center }; addOut.Click += (s, e) => PickOutgoing();
+            DockPanel.SetDock(addOut, Dock.Right); filesHead.Children.Add(addOut);
+            var fh = Head("Send files to your phone", 0); fh.VerticalAlignment = VerticalAlignment.Center; fh.Margin = new Thickness(0); filesHead.Children.Add(fh);
+            files.Children.Add(filesHead);
+            files.Children.Add(Muted("Or drag them onto this window. They show up on your phone's Files tab for 24 hours (names and sizes only).", 12));
+            outList = new StackPanel { Margin = new Thickness(0, 10, 0, 0) }; files.Children.Add(outList); RefreshOutbox();
+            pages["files"] = files;
+
+            // ---- Settings
+            var adv = Page();
+            adv.Children.Add(Head("Window and tray", 12));
             sw(adv, "Keep running in the tray when I close this window", S.TrayOnClose, v => S.TrayOnClose = v);
             sw(adv, "Start with Windows (in the tray)", StartsWithWindows(), v => SetStartWithWindows(v));
             sw(adv, "Use the Hallow icon (lives in Hallow Hub's tray menu)", S.UseHallowIcon, v => { S.UseHallowIcon = v; CheckHost(); });
+            adv.Children.Add(Head("Look"));
             sw(adv, "Use the Hallow accent (from Hallow Toolkit)", S.UseHallowAccent, v => { S.UseHallowAccent = v; S.Save(); Dispatcher.BeginInvoke(new Action(ApplyAccent)); });
             // v1.16: light / dark - follows the Hallow setting (Hallow Toolkit) unless picked here
-            var lookRow = new DockPanel { Margin = new Thickness(50, 0, 0, 8) };
-            var lookLbl = new TextBlock { Text = "Look", Width = 50, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Muted") }; DockPanel.SetDock(lookLbl, Dock.Left); lookRow.Children.Add(lookLbl);
-            var lookChips = new StackPanel { Orientation = Orientation.Horizontal };
+            var lookChips = new WrapPanel { Margin = new Thickness(-2, 6, 0, 0) };
             foreach (var o in new[] { Tuple.Create(Look.Follow, "Follow Hallow"), Tuple.Create(Look.Light, "Light"), Tuple.Create(Look.Dark, "Dark") })
             {
-                var key = o.Item1; var c = new ToggleButton { Content = o.Item2, Style = (Style)FindResource("Chip"), Margin = new Thickness(0, 0, 6, 0), IsChecked = Look.Normalize(S.Look) == key, Padding = new Thickness(12, 4, 12, 4) };
+                var key = o.Item1; var c = new ToggleButton { Content = o.Item2, Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 0), IsChecked = Look.Normalize(S.Look) == key };
                 c.Click += (s, e) => { S.Look = key; S.Save(); foreach (ToggleButton x in lookChips.Children) x.IsChecked = x == c; Dispatcher.BeginInvoke(new Action(ApplyAccent)); };
                 lookChips.Children.Add(c);
             }
-            lookRow.Children.Add(lookChips); adv.Children.Add(lookRow);
-            var upd = new Button { Content = "Check for updates", Style = (Style)FindResource("Btn"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) }; upd.Click += (s, e) => CheckForUpdate(true);
-            adv.Children.Add(upd);
+            adv.Children.Add(lookChips);
+            adv.Children.Add(Head("Updates"));
+            var updRow = new WrapPanel();
+            var upd = new Button { Content = "Check for updates", Style = (Style)FindResource("Btn"), VerticalAlignment = VerticalAlignment.Center }; upd.Click += (s, e) => CheckForUpdate(true);
+            updRow.Children.Add(upd);
+            updRow.Children.Add(new TextBlock { Text = "You have Hallow Remote " + Program.Version, Foreground = (Brush)FindResource("Muted"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
+            adv.Children.Add(updRow);
+            updNote = new TextBlock { Foreground = (Brush)FindResource("Muted"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+            adv.Children.Add(updNote);
+            pages["settings"] = adv;
+
             // ---- Help (what used to be the long texts)
-            var help = Section(sp, "Help", null, false);
-            help.Children.Add(Muted("Your phone gets Hallow Mixer's sliders and mic, your Hallow Hub games, Hallow Clips, Vault and Overlay, the Hallow Toolkit game session, the newer apps, Hallow Keys and Hallow Authenticator, your PC's stats, files both ways and sleep / shut down / lock."));
-            help.Children.Add(Muted("Only someone with the link can use it - keep it to yourself, and press New link if it ever gets out. It works only on your home network or through your own Tailscale. The first time, Windows may ask whether Hallow Remote can use the network: allow it for private networks."));
-            help.Children.Add(Muted("Hallow Authenticator: your 2FA codes on the phone (Home > Authenticator on the phone, needs HTTPS). Encrypted backups the phone sends are kept, unopened, in %APPDATA%\\HallowAuthenticator\\backups; its automatic backups (the newest 10) in %APPDATA%\\HallowAuthenticator\\autobackups."));
-            sp.Children.Add(new TextBlock { Text = "Hallow Remote " + Program.Version + "  -  icons: Font Awesome Free (CC BY 4.0)", Foreground = (Brush)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 10, 0, 0) });
+            var help = Page();
+            help.Children.Add(Head("What your phone gets", 12));
+            help.Children.Add(Body("Hallow Mixer's sliders and mic, your Hallow Hub games, Hallow Clips, Vault and Overlay, the Hallow Toolkit game session, the newer apps, Hallow Keys and Hallow Authenticator, your PC's stats, files both ways and sleep / shut down / lock."));
+            help.Children.Add(Head("Keeping it yours"));
+            help.Children.Add(Body("Only someone with the link can use it - keep it to yourself, and press New link if it ever gets out. It works only on your home network or through your own Tailscale. The first time, Windows may ask whether Hallow Remote can use the network: allow it for private networks."));
+            help.Children.Add(Head("Hallow Authenticator"));
+            help.Children.Add(Body("Your 2FA codes on the phone (Home > Authenticator on the phone, needs HTTPS). Encrypted backups the phone sends are kept, unopened, in %APPDATA%\\HallowAuthenticator\\backups; its automatic backups (the newest 10) in %APPDATA%\\HallowAuthenticator\\autobackups."));
+            help.Children.Add(new TextBlock { Text = "Hallow Remote " + Program.Version + "  -  icons: Font Awesome Free (CC BY 4.0)", Foreground = (Brush)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 24, 0, 0) });
+            pages["help"] = help;
+
+            ShowPage(page);
             var phoneTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; phoneTimer.Tick += (s, e) => ShowPhone(); phoneTimer.Start(); ShowPhone();
-            return new ScrollViewer { Content = sp, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            return root;
+        }
+        TextBlock Body(string text) { return new TextBlock { Text = text, Foreground = (Brush)FindResource("Soft"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(0, 0, 0, 4) }; }
+        // a list row: hover fills it (PanelHi) and shows its action
+        Border Row(UIElement main, Button action)
+        {
+            var dp = new DockPanel();
+            action.Opacity = 0; action.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(action, Dock.Right); dp.Children.Add(action); dp.Children.Add(main);
+            var row = new Border { Child = dp, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 6, 8), Margin = new Thickness(-12, 0, -6, 2), Background = Brushes.Transparent };
+            Action<bool> hot = on => { row.Background = on ? (Brush)FindResource("PanelHi") : Brushes.Transparent; action.Opacity = on ? 1 : 0; };
+            row.MouseEnter += (s, e) => hot(true); row.MouseLeave += (s, e) => hot(action.IsKeyboardFocused);
+            action.GotKeyboardFocus += (s, e) => hot(true); action.LostKeyboardFocus += (s, e) => hot(row.IsMouseOver);
+            return row;
+        }
+        StackPanel TwoLines(string name, string second, string tip)
+        {
+            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, ToolTip = tip };
+            sp.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            sp.Children.Add(new TextBlock { Text = second, Foreground = (Brush)FindResource("Muted"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) });
+            return sp;
         }
         void ShowPhone()
         {
@@ -359,7 +433,7 @@ namespace HallowRemote
             if (server.Error == null && server.Https) state.Text = "Ready through Tailscale, with HTTPS (certificate good until " + server.CertUntil.ToString("d MMM yyyy") + ").";
             if (paused) { state.Text = "Paused - your phone can't reach this PC until you turn Remote on again."; state.Foreground = B("#F0BE5A"); }
             if (onSwitch != null) onSwitch.IsChecked = !paused;
-            ShowHttpsNote(Tls.TailscaleName(), server.TlsProblem);
+            ShowHttpsNote(Snap.On ? "gaming-pc.tail1234.ts.net" : Tls.TailscaleName(), server.TlsProblem);   // --snap never asks Tailscale
         }
         void ShowHttpsNote(string name, string problem)
         {
@@ -383,7 +457,7 @@ namespace HallowRemote
         }
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        static bool StartsWithWindows() { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("HallowRemote") != null; }
+        static bool StartsWithWindows() { if (Snap.On) return false; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue("HallowRemote") != null; }
         static void SetStartWithWindows(bool on)
         {
             try { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) { if (on) k.SetValue("HallowRemote", "\"" + Assembly.GetExecutingAssembly().Location + "\" --tray"); else k.DeleteValue("HallowRemote", false); } } catch { }
@@ -412,14 +486,9 @@ namespace HallowRemote
             if (list.Count == 0) appsList.Children.Add(new TextBlock { Text = "None yet - add a game launcher, Spotify, Discord... They show up on your phone under Open on your PC.", Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap });
             foreach (var l in list)
             {
-                var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) }; var item = l;
-                var rm = new Button { Content = "Remove", Style = (Style)FindResource("Btn"), Padding = new Thickness(10, 3, 10, 3) };
+                var item = l; var rm = Ghost("Remove");   // v1.22: a row - name, the path below it, Remove under the mouse
                 rm.Click += (s, e) => { lock (S) { S.Launchers.Remove(item); S.Save(); } RefreshApps(); server.Changed(); };
-                DockPanel.SetDock(rm, Dock.Right); row.Children.Add(rm);
-                var tb = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-                tb.Inlines.Add(new System.Windows.Documents.Run(l.Name) { FontWeight = FontWeights.SemiBold });
-                tb.Inlines.Add(new System.Windows.Documents.Run("   " + l.Path) { Foreground = (Brush)FindResource("Muted"), FontSize = 11 });
-                row.Children.Add(tb); appsList.Children.Add(row);
+                appsList.Children.Add(Row(TwoLines(l.Name, l.Path, l.Path), rm));
             }
         }
         // ---- v1.11: the "Send to phone" list (the phone sees names and sizes, never paths; 24 hours each)
@@ -432,15 +501,10 @@ namespace HallowRemote
             if (list.Count == 0) outList.Children.Add(new TextBlock { Text = "Nothing yet - drag files onto this window, or Add a file. They show up on your phone's Files tab for 24 hours (names and sizes only).", Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap });
             foreach (var o in list)
             {
-                var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) }; var id = o.Id;
-                var rm = new Button { Content = "Remove", Style = (Style)FindResource("Btn"), Padding = new Thickness(10, 3, 10, 3) };
+                var id = o.Id; var rm = Ghost("Remove");   // v1.22: a row - name, size and time left below it, Remove under the mouse
                 rm.Click += (s, e) => { server.RemoveOutgoing(id); RefreshOutbox(); };
-                DockPanel.SetDock(rm, Dock.Right); row.Children.Add(rm);
-                var tb = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = o.Path };
-                tb.Inlines.Add(new System.Windows.Documents.Run(o.Name) { FontWeight = FontWeights.SemiBold });
                 var h = (int)Math.Ceiling(Files.HoursLeft(o));
-                tb.Inlines.Add(new System.Windows.Documents.Run("   " + Files.Size(o.Size) + "  -  " + (h <= 1 ? "under an hour left" : h + " hours left")) { Foreground = (Brush)FindResource("Muted"), FontSize = 11 });
-                row.Children.Add(tb); outList.Children.Add(row);
+                outList.Children.Add(Row(TwoLines(o.Name, Files.Size(o.Size) + "  -  " + (h <= 1 ? "under an hour left" : h + " hours left"), o.Path), rm));
             }
         }
         void PickOutgoing()
@@ -479,21 +543,21 @@ namespace HallowRemote
         }
 
         // ---- v1.7: updates from GitHub (asks first; the download is checked against GitHub's SHA-256)
-        Button updateBtn; TextBlock inputWarn, peekWarn; GhRelease pending;
+        Button updateBtn; TextBlock inputWarn, peekWarn, updNote; GhRelease pending;
         void CheckForUpdate(bool manual)
         {
-            if (manual) { state.Text = "Checking GitHub for a newer Hallow Remote..."; state.Foreground = (Brush)FindResource("Muted"); }
+            if (manual) { state.Text = "Checking GitHub for a newer Hallow Remote..."; state.Foreground = (Brush)FindResource("Muted"); if (updNote != null) updNote.Text = state.Text; }
             new Thread(() =>
             {
                 var r = Updater.Latest();
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     S.LastUpdateCheck = DateTime.Now.ToString("o"); S.Save();
-                    if (r == null) { if (manual) { state.Text = "Couldn't reach GitHub - try again later."; state.Foreground = B("#F0BE5A"); } return; }
-                    if (!Updater.IsNewer(r)) { if (manual) { state.Text = "You have the newest version (v" + Program.Version + ")."; state.Foreground = B("#6ED28C"); } return; }
+                    if (r == null) { if (manual) { state.Text = "Couldn't reach GitHub - try again later."; state.Foreground = B("#F0BE5A"); if (updNote != null) updNote.Text = state.Text; } return; }
+                    if (!Updater.IsNewer(r)) { if (manual) { state.Text = "You have the newest version (v" + Program.Version + ")."; state.Foreground = B("#6ED28C"); if (updNote != null) updNote.Text = state.Text; } return; }
                     pending = r; updateBtn.Content = "Update to v" + r.Version.ToString(2); updateBtn.Visibility = Visibility.Visible;
                     updateBtn.ToolTip = (r.Notes ?? "").Length > 600 ? r.Notes.Substring(0, 600) + "..." : r.Notes;
-                    state.Text = "Hallow Remote v" + r.Version.ToString(2) + " is out - click Update at the top (your phone link stays the same)."; state.Foreground = B("#6ED28C");
+                    state.Text = "Hallow Remote v" + r.Version.ToString(2) + " is out - click Update at the top (your phone link stays the same)."; state.Foreground = B("#6ED28C"); if (updNote != null) updNote.Text = state.Text;
                     if (!IsVisible) Notify("Hallow Remote", "Version " + r.Version.ToString(2) + " is out - open Hallow Remote to update.");
                 }));
             }) { IsBackground = true }.Start();
@@ -538,13 +602,13 @@ namespace HallowRemote
             try { w.Icon = AppIcon(); } catch { }
             Look.Track(w);
             var sp = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
-            sp.Children.Add(new TextBlock { Text = "Hallow Remote closed unexpectedly last time", FontSize = 15, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
-            DateTime when = DateTime.Now; try { when = System.IO.File.GetLastWriteTime(file); } catch { }
+            sp.Children.Add(new TextBlock { Text = "Hallow Remote closed unexpectedly last time", FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+            DateTime when = DateTime.Now; try { if (System.IO.File.Exists(file)) when = System.IO.File.GetLastWriteTime(file); } catch { }
             sp.Children.Add(new TextBlock { Text = "On " + when.ToString("d MMM yyyy, HH:mm") + ". A report was saved on this PC - nothing was sent anywhere.", Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) });
             var row = new WrapPanel();
-            var details = new Button { Content = "Show details", Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 8, 0) };
+            var details = new Button { Content = "Show details", Style = (Style)FindResource("Ghost"), Margin = new Thickness(0, 0, 4, 0) };
             details.Click += (s, e) => { try { System.Diagnostics.Process.Start("notepad.exe", "\"" + file + "\""); } catch { } };
-            var folder = new Button { Content = "Open folder", Style = (Style)FindResource("Btn"), Margin = new Thickness(0, 0, 8, 0) };
+            var folder = new Button { Content = "Open folder", Style = (Style)FindResource("Ghost"), Margin = new Thickness(0, 0, 8, 0) };
             folder.Click += (s, e) => { try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { } };
             var ok = new Button { Content = "OK", Style = (Style)FindResource("Accent"), MinWidth = 70 }; ok.Click += (s, e) => w.Close();
             row.Children.Add(details); row.Children.Add(folder); row.Children.Add(ok);
@@ -644,16 +708,6 @@ namespace HallowRemote
             });
         }
 
-        // --snap: opens every section (to show nothing was lost)
-        static void OpenAllSections(DependencyObject d)
-        {
-            if (d == null) return;
-            var b = d as Button; var t = b == null ? null : b.Content as TextBlock;
-            if (t != null && t.Inlines.FirstInline is System.Windows.Documents.Run && ((System.Windows.Documents.Run)t.Inlines.FirstInline).Text.StartsWith("▸")) b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var sv = d as ScrollViewer; if (sv != null) { OpenAllSections(sv.Content as DependencyObject); return; }
-            var p = d as Panel; if (p != null) foreach (UIElement c in p.Children.Cast<UIElement>().ToList()) OpenAllSections(c);
-            var bd = d as Border; if (bd != null) OpenAllSections(bd.Child);
-        }
         public void SnapAll(string dir)
         {
             // never show the real secret in a picture
@@ -663,8 +717,19 @@ namespace HallowRemote
             ShowPhone();
             Snap.Save(this, System.IO.Path.Combine(dir, "main.png"), Width, Height);                 // v1.19: the default size (fits 1366x768)
             Snap.Save(this, System.IO.Path.Combine(dir, "main-1080.png"), 760, 960);              // made bigger on a 1920x1080 screen
-            OpenAllSections(Content as DependencyObject);
-            Snap.Save(this, System.IO.Path.Combine(dir, "main-open.png"), Width, 0);              // every section opened (all of it is still there)
+            Snap.Save(this, System.IO.Path.Combine(dir, "main-narrow.png"), MinWidth, MinHeight); // v1.22: the smallest it goes
+            foreach (var list in new[] { appsList, outList })                                       // the first row as it looks under the mouse
+            {
+                var row = list.Children.Count > 0 ? list.Children[0] as Border : null; var dp = row == null ? null : row.Child as DockPanel;
+                if (dp != null) { row.Background = (Brush)FindResource("PanelHi"); dp.Children[0].Opacity = 1; }
+            }
+            foreach (var p in Pages.Skip(1))                                                         // v1.22: every page (all of it is still there)
+            {
+                ShowPage(p[0]);
+                Snap.Save(this, System.IO.Path.Combine(dir, p[0] + ".png"), Width, Height);
+                Snap.Save(this, System.IO.Path.Combine(dir, p[0] + "-narrow.png"), MinWidth, MinHeight);
+            }
+            ShowPage("phone");
             Snap.Save(CrashWindow(System.IO.Path.Combine(dir, "example.txt")), System.IO.Path.Combine(dir, "crash.png"), 440, 0);
         }
     }

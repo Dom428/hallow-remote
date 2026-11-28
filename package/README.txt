@@ -7,6 +7,11 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.22
+- A cleaner, calmer look matching Hallow Hub: text tabs in the PC window (Phone, Permissions, Apps, Files,
+  Settings, Help), calm cards and quiet buttons, one accent action per page - on the PC and on your phone, light and dark.
+  Nothing was removed; pairing and security work as before.
+
 WHAT'S NEW IN 1.21
 - Automatic backups for Hallow Authenticator 1.1: after you add or change accounts the phone app sends its accounts -
   already encrypted on the phone - to this PC by itself, at most once a day (it switches on after your first backup).
