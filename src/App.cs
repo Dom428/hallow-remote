@@ -137,7 +137,7 @@ namespace HallowRemote
             DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
             Drop += (s, e) => { var files = e.Data.GetData(DataFormats.FileDrop) as string[]; if (files != null) AddOutgoing(files); };
             if (!Snap.On) { server.Start(); SetupTray(); Family.Serve("Remote", Command); }
-            else { server.Address = "100.90.88.26"; }
+            else { server.Address = "100.64.12.34"; }
             ShowLink();
             if (!Snap.On)
             {
@@ -711,7 +711,7 @@ namespace HallowRemote
         public void SnapAll(string dir)
         {
             // never show the real secret in a picture
-            link.Text = "http://100.90.88.26:5480/example-code/"; qr.Source = QrImage(link.Text);
+            link.Text = "http://100.64.12.34:5480/example-code/"; qr.Source = QrImage(link.Text);
             state.Text = "Ready through Tailscale - works wherever your phone has Tailscale on."; state.Foreground = B("#6ED28C");
             ShowHttpsNote("gaming-pc.tail1234.ts.net", null);
             ShowPhone();
