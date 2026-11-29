@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.22.2.0")]
-[assembly: AssemblyFileVersion("1.22.2.0")]
+[assembly: AssemblyVersion("1.23.0.0")]
+[assembly: AssemblyFileVersion("1.23.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.22.2";
+        public const string Version = "1.23";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -132,6 +132,16 @@ namespace HallowRemote
                 log.Text = DateTime.Now.ToString("HH:mm") + "  Your phone sent " + name + " (" + Files.Size(size) + ")";
                 Notify("Hallow Remote", "Your phone sent " + name + " (" + Files.Size(size) + ") - it's in Downloads\\Hallow Remote.");
             }));
+            // v1.23: Hallow Remote for Android - sleep / shut down asks here first (10 s, Cancel), and the list of phones with the app
+            server.PowerAsked = (what, at) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (powerToast != null) try { powerToast.Close(); } catch { }
+                Notify("Hallow Remote", what == "sleep" ? "Your phone is putting this PC to sleep in 10 seconds." : "Your phone is shutting this PC down in 10 seconds.");
+                if (RemoteSettings.TestDir != null) return;   // developer tests: nothing on the screen (they read the test log)
+                powerToast = PowerToast(what, at); powerToast.Show();
+            }));
+            server.PowerDone = () => Dispatcher.BeginInvoke(new Action(() => { if (powerToast != null) try { powerToast.Close(); } catch { } powerToast = null; }));
+            server.PhonesChanged = () => Dispatcher.BeginInvoke(new Action(RefreshPhones));
             // v1.11: drop files on this window to put them on the "Send to phone" list
             AllowDrop = true;
             DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
@@ -180,7 +190,7 @@ namespace HallowRemote
         readonly Dictionary<string, ToggleButton> tabs = new Dictionary<string, ToggleButton>();
         readonly Dictionary<string, UIElement> pages = new Dictionary<string, UIElement>();
         ScrollViewer pageHost;
-        static readonly string[][] Pages = { new[] { "phone", "PHONE" }, new[] { "permissions", "PERMISSIONS" }, new[] { "apps", "APPS" }, new[] { "files", "FILES" }, new[] { "settings", "SETTINGS" }, new[] { "help", "HELP" } };
+        static readonly string[][] Pages = { new[] { "phone", "PHONE" }, new[] { "permissions", "PERMISSIONS" }, new[] { "apps", "APPS" }, new[] { "files", "FILES" }, new[] { "phoneapp", "PHONE APP" }, new[] { "settings", "SETTINGS" }, new[] { "help", "HELP" } };
         public void ShowPage(string name)
         {
             if (!pages.ContainsKey(name)) name = "phone";
@@ -354,6 +364,38 @@ namespace HallowRemote
             outList = new StackPanel { Margin = new Thickness(0, 10, 0, 0) }; files.Children.Add(outList); RefreshOutbox();
             pages["files"] = files;
 
+            // ---- v1.23: Hallow Remote for Android - get it, pair it, what it may do, waking this PC, the phones that use it
+            var pa = Page();
+            var paHead = new DockPanel { Margin = new Thickness(0, 12, 0, 8) };
+            var copyApp = new Button { Content = "Copy app link", Style = (Style)FindResource("Accent"), VerticalAlignment = VerticalAlignment.Center };
+            copyApp.Click += (s, e) => { if (server.Link != null && Server.AppVersionShown() != null) { Clipboard.SetText(server.Link + "app"); state.Text = "App link copied - open it on your Android phone."; } };
+            DockPanel.SetDock(copyApp, Dock.Right); paHead.Children.Add(copyApp);
+            var pah = Head("Hallow Remote for Android", 0); pah.VerticalAlignment = VerticalAlignment.Center; pah.Margin = new Thickness(0); paHead.Children.Add(pah);
+            pa.Children.Add(paHead);
+            var get = new DockPanel();
+            var aqBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(8), Padding = new Thickness(5), Width = 120, Height = 120, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
+            appQr = new Image { Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(appQr, BitmapScalingMode.NearestNeighbor);
+            aqBox.Child = appQr; DockPanel.SetDock(aqBox, Dock.Left); get.Children.Add(aqBox);
+            var gi = new StackPanel();
+            gi.Children.Add(new TextBlock { Text = "Get the app, then pair it", FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+            appInfo = Muted("", 12); gi.Children.Add(appInfo);
+            gi.Children.Add(Muted("Then open it, tap Scan and point it at the code on the Phone tab. It uses the same link, code and switches as the phone page - this PC stays in charge.", 12));
+            get.Children.Add(gi);
+            pa.Children.Add(Card(get));
+            pa.Children.Add(Head("What the app may do"));
+            sw(pa, "Notices on the phone - clip saved, download finished, threat found, backup problem, someone asking to connect", S.AllowAppEvents, v => { S.AllowAppEvents = v; S.Save(); });
+            sw(pa, "Put this PC to sleep (this PC shows a 10-second notice with Cancel first)", S.AllowAppSleep, v => { S.AllowAppSleep = v; S.Save(); });
+            sw(pa, "Shut down this PC (with the same 10-second notice)", S.AllowAppShutdown, v => { S.AllowAppShutdown = v; S.Save(); });
+            pa.Children.Add(Muted("Mouse, clipboard, screen peek and files follow the switches under Permissions, as on the phone page.", 11.5));
+            pa.Children.Add(Head("Wake this PC from the phone"));
+            var card = Server.WolCard();
+            pa.Children.Add(Body(card == null ? "No home-network card found - waking from the phone needs this PC on your home network with a cable or Wi-Fi."
+                : "On your home Wi-Fi the app can wake this PC when it's asleep or off (Wake-on-LAN), if that's on in the PC's BIOS and network card settings. Network card " + card["mac"] + " on " + card["ip"] + "."));
+            pa.Children.Add(Head("Phones with the app"));
+            phonesList = new StackPanel(); pa.Children.Add(phonesList); RefreshPhones();
+            pa.Children.Add(Muted("To stop a phone, make a New link on the Phone tab - every phone then scans the new code.", 11.5));
+            pages["phoneapp"] = pa;
+
             // ---- Settings
             var adv = Page();
             adv.Children.Add(Head("Window and tray", 12));
@@ -385,6 +427,8 @@ namespace HallowRemote
             var help = Page();
             help.Children.Add(Head("What your phone gets", 12));
             help.Children.Add(Body("Hallow Mixer's sliders and mic, your Hallow Hub games, Hallow Clips, Vault and Overlay, the Hallow Toolkit game session, the newer apps, Hallow Keys and Hallow Authenticator, your PC's stats, files both ways and sleep / shut down / lock."));
+            help.Children.Add(Head("Hallow Remote for Android"));
+            help.Children.Add(Body("The native phone app (1.23): everything the phone page does, plus notices while it's closed, Share to PC, home-screen widgets, waking this PC on your home Wi-Fi, and sleep / shut down with a 10-second Cancel here. Notices come straight from this PC (the app asks now and then, or keeps one quiet connection in its Stay connected mode) - nothing goes through Google. Get it and set what it may do under Phone app."));
             help.Children.Add(Head("Keeping it yours"));
             help.Children.Add(Body("Only someone with the link can use it - keep it to yourself, and press New link if it ever gets out. It works only on your home network or through your own private network. The first time, Windows may ask whether Hallow Remote can use the network: allow it for private networks."));
             help.Children.Add(Head("Hallow Authenticator"));
@@ -436,7 +480,60 @@ namespace HallowRemote
             if (server.Error == null && server.Https) state.Text = "Ready through your private network, with HTTPS (certificate good until " + server.CertUntil.ToString("d MMM yyyy") + ").";
             if (paused) { state.Text = "Paused - your phone can't reach this PC until you turn Remote on again."; state.Foreground = B("#F0BE5A"); }
             if (onSwitch != null) onSwitch.IsChecked = !paused;
+            ShowAppLink(l);
             ShowHttpsNote(Snap.On ? "gaming-pc.tail1234.ts.net" : Tls.TailscaleName(), server.TlsProblem);   // --snap never asks Tailscale
+        }
+        // ---- v1.23: the Phone app page - the app's download code (the link + "app": the APK this PC holds), and the phones that use it
+        Image appQr; TextBlock appInfo; StackPanel phonesList;
+        void ShowAppLink(string l)
+        {
+            if (appQr == null) return;
+            var ver = Snap.On ? "1.0" : Server.AppVersionShown();
+            try { appQr.Source = l == null || ver == null ? null : QrImage(l + "app"); } catch { appQr.Source = null; }
+            appInfo.Text = ver == null ? "This copy of Hallow Remote doesn't carry the Android app - it comes with the Hallow Remote download (the android folder next to HallowRemote.exe)."
+                : "Scan this with your Android phone's camera to download Hallow Remote " + ver + " for Android, and install it (Android asks once to allow installing from your browser). Later updates come from this PC too.";
+        }
+        void RefreshPhones()
+        {
+            if (phonesList == null) return;
+            phonesList.Children.Clear();
+            List<PhoneApp> list; lock (S) list = S.PhoneApps.ToList();
+            if (Snap.On) list = new List<PhoneApp> { new PhoneApp { Name = "Pixel 8", LastSeen = DateTime.Today.AddHours(14).AddMinutes(2).ToString("s") } };
+            if (list.Count == 0) phonesList.Children.Add(new TextBlock { Text = "None yet - once a phone pairs, it shows up here.", Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap });
+            foreach (var p in list.AsEnumerable().Reverse())
+            {
+                var item = p; var rm = Ghost("Remove");   // takes it off this list only (a New link is what stops a phone)
+                rm.Click += (s, e) => { lock (S) { S.PhoneApps.RemoveAll(x => x.Name == item.Name); S.Save(); } RefreshPhones(); };
+                DateTime t; var seen = DateTime.TryParse(p.LastSeen, out t) ? "Last seen " + (t.Date == DateTime.Today ? t.ToString("HH:mm") : t.ToString("d MMM, HH:mm")) : "Not seen yet";
+                phonesList.Children.Add(Row(TwoLines(p.Name, seen, null), rm));
+            }
+        }
+        // the notice for sleep / shut down from the app: 10 seconds, with Cancel (not shown in developer tests - they read the test log)
+        Window powerToast;
+        Window PowerToast(string what, DateTime at)
+        {
+            var w = new Window { Title = "Hallow Remote", WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize, Topmost = true, ShowInTaskbar = false, ShowActivated = false,
+                Width = 360, SizeToContent = SizeToContent.Height, FontFamily = new FontFamily("Segoe UI"), FontSize = 12.5, Foreground = (Brush)FindResource("Text") };
+            var sp = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            try { head.Children.Add(new Image { Source = AppIcon(), Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0) }); } catch { }
+            head.Children.Add(new TextBlock { Text = "HALLOW REMOTE", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center });
+            sp.Children.Add(head);
+            sp.Children.Add(new TextBlock { Text = what == "sleep" ? "Your phone is putting this PC to sleep" : "Your phone is shutting this PC down", FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            var left = new TextBlock { Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 2, 0, 12), TextWrapping = TextWrapping.Wrap };
+            sp.Children.Add(left);
+            var cancel = new Button { Content = "Cancel", Style = (Style)FindResource("Accent"), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 96 };
+            cancel.Click += (s, e) => { server.CancelPower("pc"); w.Close(); };
+            sp.Children.Add(cancel);
+            w.Content = new Border { Background = (Brush)FindResource("Panel"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(18, 14, 18, 16), Child = sp };
+            Action tick = () => { var n = Math.Max(0, (int)Math.Ceiling((at - DateTime.Now).TotalSeconds)); left.Text = (what == "sleep" ? "Sleeping" : "Shutting down") + " in " + n + (n == 1 ? " second" : " seconds") + " - unless you cancel."; };
+            tick();
+            if (!Snap.On)
+            {
+                var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; t.Tick += (s, e) => tick(); t.Start(); w.Closed += (s, e) => t.Stop();
+                w.Loaded += (s, e) => { var a = SystemParameters.WorkArea; w.Left = a.Right - w.ActualWidth - 16; w.Top = a.Bottom - w.ActualHeight - 16; };
+            }
+            return w;
         }
         void ShowHttpsNote(string name, string problem)
         {
@@ -714,7 +811,7 @@ namespace HallowRemote
         public void SnapAll(string dir)
         {
             // never show the real secret in a picture
-            link.Text = "http://100.64.12.34:5480/example-code/"; qr.Source = QrImage(link.Text);
+            link.Text = "http://100.64.12.34:5480/example-code/"; qr.Source = QrImage(link.Text); ShowAppLink(link.Text);
             state.Text = "Ready through your private network - works wherever your phone is on it too."; state.Foreground = B("#6ED28C");
             ShowHttpsNote("gaming-pc.tail1234.ts.net", null);
             ShowPhone();
@@ -733,6 +830,8 @@ namespace HallowRemote
                 Snap.Save(this, System.IO.Path.Combine(dir, p[0] + "-narrow.png"), MinWidth, MinHeight);
             }
             ShowPage("phone");
+            // v1.23: the notice for sleep / shut down from the phone app
+            foreach (var what in new[] { "sleep", "shutdown" }) { var t = PowerToast(what, DateTime.Now.AddSeconds(10)); Snap.Save(t, System.IO.Path.Combine(dir, "toast-" + what + ".png"), 360, 0); }
             Snap.Save(CrashWindow(System.IO.Path.Combine(dir, "example.txt")), System.IO.Path.Combine(dir, "crash.png"), 440, 0);
         }
     }

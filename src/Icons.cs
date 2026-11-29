@@ -19,7 +19,7 @@ namespace HallowRemote
         // exact label -> icon
         static readonly Dictionary<string, string> Labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
             { "Copy link", "share-nodes" }, { "Open on this PC", "arrow-up-right-from-square" }, { "New link", "arrows-rotate" }, { "x", "xmark" }, { "OK", "check" },
-            { "Anywhere (private network)", "signal" }, { "Copy command", "terminal" }, { "Show details", "eye" }, { "Check for updates", "arrows-rotate" }, { "Add an app", "plus" }, { "Remove", "trash-can" }, { "Open folder", "folder-open" }, { "Add a file", "plus" }, { "Open the folder", "folder-open" }, { "Home Wi-Fi only", "house" },
+            { "Anywhere (private network)", "signal" }, { "Copy command", "terminal" }, { "Show details", "eye" }, { "Check for updates", "arrows-rotate" }, { "Add an app", "plus" }, { "Remove", "trash-can" }, { "Open folder", "folder-open" }, { "Add a file", "plus" }, { "Open the folder", "folder-open" }, { "Home Wi-Fi only", "house" }, { "Copy app link", "mobile-screen" }, { "Cancel", "xmark" },   // v1.23
         };
         static readonly string[][] Prefixes = { new[] { "Update to", "download" } };
         public static string ForLabel(string label)

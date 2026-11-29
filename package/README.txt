@@ -7,6 +7,14 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.23
+- Hallow Remote for Android: a native phone app for the same link (in the android folder; open the Phone app tab in
+  Hallow Remote and scan its code with your Android phone to download it). Everything the phone page does, plus
+  notices while the app is closed (clip saved, download finished, threat found, backup problem, someone asking to
+  connect - straight from this PC, nothing through Google), Share to PC, home-screen widgets, waking this PC on your
+  home Wi-Fi, and sleep / shut down from the phone with a 10-second Cancel on this PC (shut down is off until you
+  turn it on). The phone page works exactly as before.
+
 WHAT'S NEW IN 1.22.2
 - Update prompts show the full version number (e.g. v1.4.1).
 

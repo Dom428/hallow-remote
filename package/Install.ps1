@@ -8,6 +8,8 @@ Copy-Item (Join-Path $PSScriptRoot 'HallowRemote.exe') $dest -Force
 Copy-Item (Join-Path $PSScriptRoot 'README.txt') $dest -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') $dest -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $PSScriptRoot 'FontAwesome-LICENSE.txt') $dest -Force -ErrorAction SilentlyContinue
+# 1.23: Hallow Remote for Android - its signed update (latest.json + the APK), served to the app and to the phone's first download
+if (Test-Path (Join-Path $PSScriptRoot 'android\latest.json')) { New-Item -ItemType Directory -Force (Join-Path $dest 'android') | Out-Null; Get-ChildItem (Join-Path $dest 'android') -Filter 'HallowRemote-*.apk' -ErrorAction SilentlyContinue | Remove-Item -Force; Copy-Item (Join-Path $PSScriptRoot 'android\*') (Join-Path $dest 'android') -Force }
 $exe = Join-Path $dest 'HallowRemote.exe'
 # Windows Settings > Apps entry (per user, no admin)
 $u = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HallowRemote'

@@ -43,8 +43,12 @@ namespace HallowRemote
         [DataMember] public List<Outgoing> Outbox = new List<Outgoing>();   // v1.11: files waiting for the phone (paths stay on the PC)
         [DataMember] public double WinW = 600, WinH = 640;   // v1.19: the window size you gave it
         [DataMember] public string Look = "follow";       // v1.16: follow (the Hallow setting in theme.json) / light / dark - this PC window only
-        [OnDeserializing] void D(StreamingContext c) { WinW = 600; WinH = 640; Look = "follow"; AllowUpload = false; UploadMaxMB = 200; Outbox = new List<Outgoing>(); Launchers = new List<Launcher>(); AllowClipboard = false; AllowPeek = false; Code = ""; Network = "tailscale"; Port = 5480; TrayOnClose = true; UseHallowIcon = true; UseHallowAccent = true; LastCrashShown = ""; Buttons = new List<MyButton>(); AllowInput = false; LastUpdateCheck = ""; }
-        [OnDeserialized] void After(StreamingContext c) { if (Buttons == null) Buttons = new List<MyButton>(); if (Launchers == null) Launchers = new List<Launcher>(); if (Outbox == null) Outbox = new List<Outgoing>(); }
+        [DataMember] public bool AllowAppEvents = true;    // v1.23: notices for Hallow Remote for Android (clip saved, download finished, threats, backups, remote help)
+        [DataMember] public bool AllowAppSleep = true;     // v1.23: the app may put this PC to sleep (10 s to cancel on the PC)
+        [DataMember] public bool AllowAppShutdown = false; // v1.23: ... and shut it down (off by default)
+        [DataMember] public List<PhoneApp> PhoneApps = new List<PhoneApp>();   // v1.23: phones with the app (name + last seen), for the window
+        [OnDeserializing] void D(StreamingContext c) { AllowAppEvents = true; AllowAppSleep = true; AllowAppShutdown = false; PhoneApps = new List<PhoneApp>(); WinW = 600; WinH = 640; Look = "follow"; AllowUpload = false; UploadMaxMB = 200; Outbox = new List<Outgoing>(); Launchers = new List<Launcher>(); AllowClipboard = false; AllowPeek = false; Code = ""; Network = "tailscale"; Port = 5480; TrayOnClose = true; UseHallowIcon = true; UseHallowAccent = true; LastCrashShown = ""; Buttons = new List<MyButton>(); AllowInput = false; LastUpdateCheck = ""; }
+        [OnDeserialized] void After(StreamingContext c) { if (Buttons == null) Buttons = new List<MyButton>(); if (Launchers == null) Launchers = new List<Launcher>(); if (Outbox == null) Outbox = new List<Outgoing>(); if (PhoneApps == null) PhoneApps = new List<PhoneApp>(); }
         // HALLOW_REMOTE_TESTDIR (developer tests only): settings and the other apps' files come from that folder instead, so tests never touch the real ones
         public static string TestDir { get { var t = Environment.GetEnvironmentVariable("HALLOW_REMOTE_TESTDIR"); return string.IsNullOrEmpty(t) ? null : t; } }
         public static string Dir { get { return TestDir != null ? Path.Combine(TestDir, "HallowRemote") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HallowRemote"); } }
@@ -103,11 +107,13 @@ namespace HallowRemote
             return list.Where(a => a.Item2).Select(a => a.Item1).FirstOrDefault() ?? list.Select(a => a.Item1).FirstOrDefault();
         }
         static bool IsCgnat(string a) { var p = a.Split('.'); int b; return p.Length == 4 && int.TryParse(p[1], out b) && b >= 64 && b <= 127; }
-        static bool IsPrivate(string a)
+        public static bool IsPrivate(string a)
         {
             var p = a.Split('.'); int b; if (p.Length != 4 || !int.TryParse(p[1], out b)) return false;
             return p[0] == "10" || (p[0] == "192" && b == 168) || (p[0] == "172" && b >= 16 && b <= 31);
         }
+        // v1.23: a VPN / WSL / Hyper-V / VirtualBox adapter (never the home-network card for Wake-on-LAN)
+        public static bool IsVirtual(NetworkInterface ni) { return Skip.Any(k => ni.Description.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0 || ni.Name.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0); }
         static readonly string[] Skip = { "Nord", "OpenVPN", "WireGuard", "Hyper-V", "vEthernet", "VirtualBox", "VMware", "WSL", "Tailscale", "Loopback", "TAP-", "Wintun" };
         // (address, its adapter has a default gateway)
         static List<Tuple<string, bool>> Addresses()
@@ -167,6 +173,7 @@ namespace HallowRemote
             try { listener = new TcpListener(IPAddress.Parse(Address), S.Port); listener.Start(); }
             catch (Exception e) { Error = "Couldn't listen on " + Address + ":" + S.Port + " - " + e.Message; listener = null; WriteStatus(); return false; }
             var l = listener; new Thread(() => Accept(l)) { IsBackground = true, Name = "remote accept" }.Start();
+            StartEventWatch();   // v1.23: notices for the phone app (idle until a phone with the app has been seen)
             if (!sampling) { sampling = true; new Thread(SamplePc) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start(); }
             WriteStatus();
             return true;
@@ -187,6 +194,7 @@ namespace HallowRemote
         {
             if (line == "ping") return "ok " + Family.Json(new Dictionary<string, object> { { "app", "Remote" }, { "version", Program.Version }, { "look", Look.IsLight ? "light" : "dark" } });   // v1.16: look = what the PC window shows now
             if (line == "status") return "ok " + StatusJson();
+            if (RemoteSettings.TestDir != null && line.StartsWith("test-event ")) { var ty = line.Substring(11).Trim(); if (!new[] { "clip", "torrent", "threat", "backup", "assist" }.Contains(ty)) return "error unknown type"; AddEvent(ty, "Test notice", "A made-up " + ty + " notice"); return "ok"; }   // v1.23: developer tests only (a test folder)
             if (line.StartsWith("keys-share ")) return KeysShare(line.Substring(11));   // v1.12: Hallow Keys asks for a one-time share link
             if (line.StartsWith("auth-offer")) { var sp = line.IndexOf(' '); if (sp > 0) { var c = line.Substring(0, sp); if (c == "auth-offer" || c == "auth-offer-state" || c == "auth-offer-cancel") return AuthOfferCmd(c, line.Substring(sp + 1)); } }   // v1.19: Hallow Keys -> Hallow Authenticator
             return "error unknown command";
@@ -238,6 +246,7 @@ namespace HallowRemote
                 var rest = "/" + string.Join("/", segs.Skip(1));
                 if (rest == "/auth" || rest.StartsWith("/auth/")) { AuthRequest(client, st, headers, parts[0], rest == "/auth" && path.EndsWith("/") ? "/auth/" : rest, target, buf, bodyAt, n); return; }   // v1.19: Hallow Authenticator
                 var q = Query(query);
+                if ((rest.StartsWith("/api/phone/") || rest == "/api/events" || rest == "/api/power" || rest.StartsWith("/api/app/") || rest == "/app") && PhoneRequest(client, st, headers, parts[0], rest, q, buf, bodyAt, n)) return;   // v1.23: Hallow Remote for Android
                 // v1.11: POST only for a file from the phone (streamed to disk); everything else stays GET
                 if ((parts[0] == "POST") != (rest == "/api/upload" || rest == "/api/keys/change" || rest == "/api/act")) { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes(parts[0] == "POST" ? "Only GET" : "Only POST")); return; }
                 if (rest == "/api/upload") { int code; var res = Upload(client, st, headers, q, buf, bodyAt, n, out code); Changed(); Send(st, code, "application/json", Encoding.UTF8.GetBytes(res)); }

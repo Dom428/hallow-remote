@@ -1,2 +1,4 @@
 # build output
 HallowRemote.exe
+# the Android app's signed update, copied in by HallowRemoteAndroid's tools\publish-update.ps1 (shipped in the package, like the exe)
+package/android/
