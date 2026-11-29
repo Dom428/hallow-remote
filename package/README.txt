@@ -7,6 +7,9 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.22.2
+- Update prompts show the full version number (e.g. v1.4.1).
+
 WHAT'S NEW IN 1.22.1
 - Cleaner wording: Hallow's own names on everyday screens; the parts that power it are listed under Help > About
 

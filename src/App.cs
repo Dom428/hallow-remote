@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.22.1.0")]
-[assembly: AssemblyFileVersion("1.22.1.0")]
+[assembly: AssemblyVersion("1.22.2.0")]
+[assembly: AssemblyFileVersion("1.22.2.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.22.1";
+        public const string Version = "1.22.2";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -205,7 +205,7 @@ namespace HallowRemote
             var head = new DockPanel { Margin = new Thickness(20, 14, 16, 2) };
             // v1.7: "Update to vX" appears here when GitHub has a newer Hallow Remote
             updateBtn = new Button { Style = (Style)FindResource("Accent"), Visibility = pending != null ? Visibility.Visible : Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
-            if (pending != null) updateBtn.Content = "Update to v" + pending.Version.ToString(2);
+            if (pending != null) updateBtn.Content = "Update to v" + Updater.Ver(pending.Version);
             updateBtn.Click += (s, e) => InstallUpdate();
             DockPanel.SetDock(updateBtn, Dock.Right); head.Children.Add(updateBtn);
             var title = new StackPanel { Orientation = Orientation.Horizontal };
@@ -558,23 +558,23 @@ namespace HallowRemote
                     S.LastUpdateCheck = DateTime.Now.ToString("o"); S.Save();
                     if (r == null) { if (manual) { state.Text = "Couldn't reach GitHub - try again later."; state.Foreground = B("#F0BE5A"); if (updNote != null) updNote.Text = state.Text; } return; }
                     if (!Updater.IsNewer(r)) { if (manual) { state.Text = "You have the newest version (v" + Program.Version + ")."; state.Foreground = B("#6ED28C"); if (updNote != null) updNote.Text = state.Text; } return; }
-                    pending = r; updateBtn.Content = "Update to v" + r.Version.ToString(2); updateBtn.Visibility = Visibility.Visible;
+                    pending = r; updateBtn.Content = "Update to v" + Updater.Ver(r.Version); updateBtn.Visibility = Visibility.Visible;
                     updateBtn.ToolTip = (r.Notes ?? "").Length > 600 ? r.Notes.Substring(0, 600) + "..." : r.Notes;
-                    state.Text = "Hallow Remote v" + r.Version.ToString(2) + " is out - click Update at the top (your phone link stays the same)."; state.Foreground = B("#6ED28C"); if (updNote != null) updNote.Text = state.Text;
-                    if (!IsVisible) Notify("Hallow Remote", "Version " + r.Version.ToString(2) + " is out - open Hallow Remote to update.");
+                    state.Text = "Hallow Remote v" + Updater.Ver(r.Version) + " is out - click Update at the top (your phone link stays the same)."; state.Foreground = B("#6ED28C"); if (updNote != null) updNote.Text = state.Text;
+                    if (!IsVisible) Notify("Hallow Remote", "Version " + Updater.Ver(r.Version) + " is out - open Hallow Remote to update.");
                 }));
             }) { IsBackground = true }.Start();
         }
         void InstallUpdate()
         {
             if (pending == null) return;
-            if (MessageBox.Show(this, "Install Hallow Remote v" + pending.Version.ToString(2) + " now?\n\nIt downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Update Hallow Remote", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, "Install Hallow Remote v" + Updater.Ver(pending.Version) + " now?\n\nIt downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Update Hallow Remote", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             updateBtn.IsEnabled = false; updateBtn.Content = "Updating...";
             var r = pending;
             new Thread(() =>
             {
                 var err = Updater.Install(r);
-                Dispatcher.BeginInvoke(new Action(() => { if (err != null) { state.Text = err; state.Foreground = B("#F0BE5A"); updateBtn.IsEnabled = true; updateBtn.Content = "Update to v" + r.Version.ToString(2); } else state.Text = "Installing the update - Hallow Remote reopens in a few seconds."; }));
+                Dispatcher.BeginInvoke(new Action(() => { if (err != null) { state.Text = err; state.Foreground = B("#F0BE5A"); updateBtn.IsEnabled = true; updateBtn.Content = "Update to v" + Updater.Ver(r.Version); } else state.Text = "Installing the update - Hallow Remote reopens in a few seconds."; }));
             }) { IsBackground = true }.Start();
         }
 
