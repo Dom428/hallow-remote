@@ -7,6 +7,13 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.24
+- Photo backup for Hallow Photos: Hallow Photos for Android (in the androidphotos folder - use Copy Photos app link on
+  the Phone app tab) backs up your phone's photos and videos through this same link into Hallow Photos on this PC,
+  which organises them by month and can copy them to your NAS. Every file is checked with SHA-256 before it's kept,
+  nothing is ever written over, and nothing is accepted unless Hallow Photos is installed and receiving.
+  Everything else works as before.
+
 WHAT'S NEW IN 1.23
 - Hallow Remote for Android: a native phone app for the same link (in the android folder; open the Phone app tab in
   Hallow Remote and scan its code with your Android phone to download it). Everything the phone page does, plus

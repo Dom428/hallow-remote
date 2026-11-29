@@ -9,7 +9,9 @@ Copy-Item (Join-Path $PSScriptRoot 'README.txt') $dest -Force -ErrorAction Silen
 Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') $dest -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $PSScriptRoot 'FontAwesome-LICENSE.txt') $dest -Force -ErrorAction SilentlyContinue
 # 1.23: Hallow Remote for Android - its signed update (latest.json + the APK), served to the app and to the phone's first download
-if (Test-Path (Join-Path $PSScriptRoot 'android\latest.json')) { New-Item -ItemType Directory -Force (Join-Path $dest 'android') | Out-Null; Get-ChildItem (Join-Path $dest 'android') -Filter 'HallowRemote-*.apk' -ErrorAction SilentlyContinue | Remove-Item -Force; Copy-Item (Join-Path $PSScriptRoot 'android\*') (Join-Path $dest 'android') -Force }
+if (Test-Path (Join-Path $PSScriptRoot 'android\latest.json')) { New-Item -ItemType Directory -Force (Join-Path $dest 'android') | Out-Null; Get-ChildItem (Join-Path $dest 'android') -Filter 'HallowRemote-*.apk' -ErrorAction SilentlyContinue | Remove-Item -Force; Get-ChildItem (Join-Path $PSScriptRoot 'android') -File | Copy-Item -Destination (Join-Path $dest 'android') -Force }   # 1.24: files only (photos\ below has its own line)
+# 1.24: Hallow Photos for Android - its signed update in android\photos (latest.json + the APK), passed on the same way
+if (Test-Path (Join-Path $PSScriptRoot 'android\photos\latest.json')) { New-Item -ItemType Directory -Force (Join-Path $dest 'android\photos') | Out-Null; Get-ChildItem (Join-Path $dest 'android\photos') -Filter 'HallowPhotos-*.apk' -ErrorAction SilentlyContinue | Remove-Item -Force; Copy-Item (Join-Path $PSScriptRoot 'android\photos\*') (Join-Path $dest 'android\photos') -Force }
 $exe = Join-Path $dest 'HallowRemote.exe'
 # Windows Settings > Apps entry (per user, no admin)
 $u = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HallowRemote'

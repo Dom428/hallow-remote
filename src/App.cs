@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.23.0.0")]
-[assembly: AssemblyFileVersion("1.23.0.0")]
+[assembly: AssemblyVersion("1.24.0.0")]
+[assembly: AssemblyFileVersion("1.24.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.23";
+        public const string Version = "1.24";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -127,6 +127,8 @@ namespace HallowRemote
             // v1.13: an address that tried many different wrong links is refused for 15 minutes (the tried links are never shown or kept)
             server.Blocked = ip => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  Blocked " + ip + " for 15 minutes - it tried many wrong links"));
             // v1.11: each file from the phone is announced (log line and a balloon - through the Hallow icon when Hub hosts it)
+            // v1.24: photos from Hallow Photos for Android (counted - names stay out of the window)
+            server.PhotosReceived = count => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  Your phone backed up " + (count == 1 ? "a photo" : count + " photos or videos") + " to Hallow Photos"));
             server.Uploaded = (name, size) => Dispatcher.BeginInvoke(new Action(() =>
             {
                 log.Text = DateTime.Now.ToString("HH:mm") + "  Your phone sent " + name + " (" + Files.Size(size) + ")";
@@ -391,6 +393,15 @@ namespace HallowRemote
             var card = Server.WolCard();
             pa.Children.Add(Body(card == null ? "No home-network card found - waking from the phone needs this PC on your home network with a cable or Wi-Fi."
                 : "On your home Wi-Fi the app can wake this PC when it's asleep or off (Wake-on-LAN), if that's on in the PC's BIOS and network card settings. Network card " + card["mac"] + " on " + card["ip"] + "."));
+            // v1.24: Hallow Photos for Android - photo backup through this link into Hallow Photos on this PC
+            var phHead = new DockPanel { Margin = new Thickness(0, 20, 0, 8) };
+            var copyPhotos = Ghost("Copy Photos app link"); copyPhotos.VerticalAlignment = VerticalAlignment.Center;
+            copyPhotos.Click += (s, e) => { if (server.Link != null && Server.PhotosAppVersionShown() != null) { Clipboard.SetText(server.Link + "photos-app"); state.Text = "Hallow Photos app link copied - open it on your Android phone."; } else state.Text = "This copy of Hallow Remote doesn't carry Hallow Photos for Android yet."; };
+            DockPanel.SetDock(copyPhotos, Dock.Right); phHead.Children.Add(copyPhotos);
+            var phh = Head("Hallow Photos for Android", 0); phh.VerticalAlignment = VerticalAlignment.Center; phh.Margin = new Thickness(0); phHead.Children.Add(phh);
+            pa.Children.Add(phHead);
+            sw(pa, "Photo backup - the Hallow Photos app sends your phone's photos and videos to Hallow Photos on this PC (checked with SHA-256, kept on this PC only)", S.AllowPhotos, v => { S.AllowPhotos = v; S.Save(); });
+            photosInfo = Muted("", 11.5); pa.Children.Add(photosInfo); ShowPhotosInfo();
             pa.Children.Add(Head("Phones with the app"));
             phonesList = new StackPanel(); pa.Children.Add(phonesList); RefreshPhones();
             pa.Children.Add(Muted("To stop a phone, make a New link on the Phone tab - every phone then scans the new code.", 11.5));
@@ -484,7 +495,16 @@ namespace HallowRemote
             ShowHttpsNote(Snap.On ? "gaming-pc.tail1234.ts.net" : Tls.TailscaleName(), server.TlsProblem);   // --snap never asks Tailscale
         }
         // ---- v1.23: the Phone app page - the app's download code (the link + "app": the APK this PC holds), and the phones that use it
-        Image appQr; TextBlock appInfo; StackPanel phonesList;
+        Image appQr; TextBlock appInfo; StackPanel phonesList; TextBlock photosInfo;
+        // v1.24: whether Hallow Photos on this PC takes photos (its receive.json), and the Photos app this PC carries
+        void ShowPhotosInfo()
+        {
+            if (photosInfo == null) return;
+            var r = Snap.On ? new Server.PhotoReceive { On = true } : Server.ReadReceive(); var ver = Snap.On ? "1.0" : Server.PhotosAppVersionShown();
+            photosInfo.Text = (r == null ? "Hallow Photos isn't on this PC yet - install it to back up photos (it organises them into your Pictures folder)."
+                : r.On ? "Hallow Photos on this PC is ready to receive." : "Receiving is off in Hallow Photos on this PC.")
+                + (ver == null ? "" : " Hallow Photos " + ver + " for Android comes from this PC: open the Photos app link on your phone, then pair it with the code on the Phone tab.");
+        }
         void ShowAppLink(string l)
         {
             if (appQr == null) return;
@@ -829,6 +849,9 @@ namespace HallowRemote
                 Snap.Save(this, System.IO.Path.Combine(dir, p[0] + ".png"), Width, Height);
                 Snap.Save(this, System.IO.Path.Combine(dir, p[0] + "-narrow.png"), MinWidth, MinHeight);
             }
+            ShowPage("phoneapp");                                                                    // v1.24: the whole Phone app page (Hallow Photos for Android is near the bottom)
+            Snap.Save(this, System.IO.Path.Combine(dir, "phoneapp-full.png"), Width, 0);
+            Snap.Save(this, System.IO.Path.Combine(dir, "phoneapp-full-narrow.png"), MinWidth, 0);
             ShowPage("phone");
             // v1.23: the notice for sleep / shut down from the phone app
             foreach (var what in new[] { "sleep", "shutdown" }) { var t = PowerToast(what, DateTime.Now.AddSeconds(10)); Snap.Save(t, System.IO.Path.Combine(dir, "toast-" + what + ".png"), 360, 0); }
