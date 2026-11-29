@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.22.0.0")]
-[assembly: AssemblyFileVersion("1.22.0.0")]
+[assembly: AssemblyVersion("1.22.1.0")]
+[assembly: AssemblyFileVersion("1.22.1.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.22";
+        public const string Version = "1.22.1";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -264,9 +264,9 @@ namespace HallowRemote
             // how your phone reaches it
             ph.Children.Add(Head("Reach it"));
             netChips = new WrapPanel();
-            foreach (var o in new[] { Tuple.Create("tailscale", "Anywhere (Tailscale)"), Tuple.Create("lan", "Home Wi-Fi only") })
+            foreach (var o in new[] { Tuple.Create("tailscale", "Anywhere (private network)"), Tuple.Create("lan", "Home Wi-Fi only") })
             {
-                var key = o.Item1; var c = new ToggleButton { Content = o.Item2, Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 6, 0), IsChecked = S.Network == key };
+                var key = o.Item1; var c = new ToggleButton { Content = o.Item2, ToolTip = key == "tailscale" ? "Through Tailscale - on this PC and on your phone" : null, Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 6, 0), IsChecked = S.Network == key };
                 c.Click += (s, e) => { S.Network = key; S.Save(); foreach (ToggleButton x in netChips.Children) x.IsChecked = x == c; server.Start(); ShowLink(); };
                 netChips.Children.Add(c);
             }
@@ -386,9 +386,12 @@ namespace HallowRemote
             help.Children.Add(Head("What your phone gets", 12));
             help.Children.Add(Body("Hallow Mixer's sliders and mic, your Hallow Hub games, Hallow Clips, Vault and Overlay, the Hallow Toolkit game session, the newer apps, Hallow Keys and Hallow Authenticator, your PC's stats, files both ways and sleep / shut down / lock."));
             help.Children.Add(Head("Keeping it yours"));
-            help.Children.Add(Body("Only someone with the link can use it - keep it to yourself, and press New link if it ever gets out. It works only on your home network or through your own Tailscale. The first time, Windows may ask whether Hallow Remote can use the network: allow it for private networks."));
+            help.Children.Add(Body("Only someone with the link can use it - keep it to yourself, and press New link if it ever gets out. It works only on your home network or through your own private network. The first time, Windows may ask whether Hallow Remote can use the network: allow it for private networks."));
             help.Children.Add(Head("Hallow Authenticator"));
             help.Children.Add(Body("Your 2FA codes on the phone (Home > Authenticator on the phone, needs HTTPS). Encrypted backups the phone sends are kept, unopened, in %APPDATA%\\HallowAuthenticator\\backups; its automatic backups (the newest 10) in %APPDATA%\\HallowAuthenticator\\autobackups."));
+            // 1.22.1: the one place that names what Hallow Remote works with - everyday screens use Hallow's own words
+            help.Children.Add(Head("About"));
+            help.Children.Add(Body("What powers it: Tailscale for \"Anywhere (private network)\" - your own tailnet, and its tailscale cert command for HTTPS. Hallow VPN runs on NordVPN: its fast tunnel is NordLynx (WireGuard), the compatible tunnel IKEv2. Hallow Home's smart-home hub is Home Assistant. Updates come from GitHub releases."));
             help.Children.Add(new TextBlock { Text = "Hallow Remote " + Program.Version + "  -  icons: Font Awesome Free (CC BY 4.0)", Foreground = (Brush)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 24, 0, 0) });
             pages["help"] = help;
 
@@ -428,9 +431,9 @@ namespace HallowRemote
             var l = server.Link;
             link.Text = l ?? "-";
             try { qr.Source = l == null ? null : QrImage(l); } catch { qr.Source = null; }   // a link too long for a QR code: copy it instead
-            state.Text = server.Error ?? (S.Network == "lan" ? "Ready on your home network. Your phone has to be on the same Wi-Fi." : "Ready through Tailscale - works wherever your phone has Tailscale on.");
+            state.Text = server.Error ?? (S.Network == "lan" ? "Ready on your home network. Your phone has to be on the same Wi-Fi." : "Ready through your private network - works wherever your phone is on it too.");
             state.Foreground = server.Error != null ? B("#F0BE5A") : B("#6ED28C");
-            if (server.Error == null && server.Https) state.Text = "Ready through Tailscale, with HTTPS (certificate good until " + server.CertUntil.ToString("d MMM yyyy") + ").";
+            if (server.Error == null && server.Https) state.Text = "Ready through your private network, with HTTPS (certificate good until " + server.CertUntil.ToString("d MMM yyyy") + ").";
             if (paused) { state.Text = "Paused - your phone can't reach this PC until you turn Remote on again."; state.Foreground = B("#F0BE5A"); }
             if (onSwitch != null) onSwitch.IsChecked = !paused;
             ShowHttpsNote(Snap.On ? "gaming-pc.tail1234.ts.net" : Tls.TailscaleName(), server.TlsProblem);   // --snap never asks Tailscale
@@ -712,7 +715,7 @@ namespace HallowRemote
         {
             // never show the real secret in a picture
             link.Text = "http://100.64.12.34:5480/example-code/"; qr.Source = QrImage(link.Text);
-            state.Text = "Ready through Tailscale - works wherever your phone has Tailscale on."; state.Foreground = B("#6ED28C");
+            state.Text = "Ready through your private network - works wherever your phone is on it too."; state.Foreground = B("#6ED28C");
             ShowHttpsNote("gaming-pc.tail1234.ts.net", null);
             ShowPhone();
             Snap.Save(this, System.IO.Path.Combine(dir, "main.png"), Width, Height);                 // v1.19: the default size (fits 1366x768)

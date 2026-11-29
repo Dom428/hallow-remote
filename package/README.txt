@@ -7,6 +7,9 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.22.1
+- Cleaner wording: Hallow's own names on everyday screens; the parts that power it are listed under Help > About
+
 WHAT'S NEW IN 1.22
 - A cleaner, calmer look matching Hallow Hub: text tabs in the PC window (Phone, Permissions, Apps, Files,
   Settings, Help), calm cards and quiet buttons, one accent action per page - on the PC and on your phone, light and dark.

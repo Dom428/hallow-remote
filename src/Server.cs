@@ -163,7 +163,7 @@ namespace HallowRemote
             Address = S.Network == "lan" ? Net.Lan() : Net.Tailscale();
             var forced = Environment.GetEnvironmentVariable("HALLOW_REMOTE_ADDR"); if (forced == "127.0.0.1") Address = forced;   // testing on this PC only
             LoadTls();
-            if (Address == null) { Error = S.Network == "lan" ? "No home network address found." : "Tailscale isn't connected on this PC."; WriteStatus(); return false; }
+            if (Address == null) { Error = S.Network == "lan" ? "No home network address found." : "Your private network isn't connected on this PC. Details: Tailscale isn't running or signed in."; WriteStatus(); return false; }
             try { listener = new TcpListener(IPAddress.Parse(Address), S.Port); listener.Start(); }
             catch (Exception e) { Error = "Couldn't listen on " + Address + ":" + S.Port + " - " + e.Message; listener = null; WriteStatus(); return false; }
             var l = listener; new Thread(() => Accept(l)) { IsBackground = true, Name = "remote accept" }.Start();

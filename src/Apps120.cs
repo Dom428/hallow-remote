@@ -48,7 +48,7 @@ namespace HallowRemote
         Dictionary<string, object> VpnConnect126(Dictionary<string, object> v, string d)
         {
             if ((bool)v["uacConnect"]) return R(false, "Windows would ask first (UAC) - connect from the PC");
-            if (v["windowsLogin"] is bool && !(bool)v["windowsLogin"]) return R(false, "Windows doesn't have your Nord login saved yet - connect once from the PC");
+            if (v["windowsLogin"] is bool && !(bool)v["windowsLogin"]) return R(false, "Windows doesn't have your VPN account sign-in saved yet - connect once from the PC");
             if (!(bool)v["canConnect"]) return R(false, "Connect from the PC");
             var r = Family.Send("VPN", "connect " + (d == "gaming" ? "gaming" : "fastest") + " --keep-target", 8000);
             var err = Family.Error(r, "Hallow VPN isn't running"); if (err != null) return R(false, Scrub(err));

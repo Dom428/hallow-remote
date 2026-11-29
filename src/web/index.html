@@ -173,6 +173,8 @@ function renderLookCfg() {   // v1.16
     return '<button class="btn ' + (lookPref == o[0] ? 'sel' : 'ghost') + '" onclick="setLook(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>';
 }
 document.addEventListener('DOMContentLoaded', renderLookCfg);
+// 1.22.1: Hallow VPN's protocol in Hallow's own words (the API still says NordLynx / IKEv2)
+function tun(p) { return p == 'NordLynx' ? 'fast tunnel' : p == 'IKEv2' ? 'compatible tunnel' : p; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 function toast(m) { var t = el('toast'); t.textContent = m; t.className = 'show'; clearTimeout(t._h); t._h = setTimeout(function () { t.className = ''; }, 2200); }
 function act(q, quiet) {
@@ -486,7 +488,7 @@ function renderKeys(s, msg) {
   if (!k) { box.innerHTML = '<div class="card off">Hallow Keys isn\'t set up on your PC.</div>'; return; }
   if (!window.isSecureContext || !window.crypto || !crypto.subtle || !k.https) {
     box.innerHTML = '<div class="card"><b>Your passwords need HTTPS</b><div class="sub" style="margin-top:6px">The phone opens Hallow Keys\' copy with your master password, right here - which browsers only allow on an https page. ' +
-      'In Hallow Remote on your PC, follow <b>Turn on HTTPS</b> (two steps in Tailscale), then scan the new code and open the https link.</div></div>'; return;
+      'In Hallow Remote on your PC, follow <b>Turn on HTTPS</b> (two short steps), then scan the new code and open the https link.</div></div>'; return;
   }
   if (!k.copy) { box.innerHTML = '<div class="card"><b>Phone copy is off</b><div class="sub" style="margin-top:6px">In Hallow Keys on your PC: Settings &gt; App &gt; turn on <b>Phone copy for Hallow Remote</b>.</div></div>'; return; }
   if (!hk) {
@@ -888,10 +890,10 @@ function renderMore(s) {
     if (!v.running) g += notRunning('Hallow VPN');
     else {
       g += '<div class="dv' + (v.connected ? ' good' : '') + '">' + (v.connected ? 'Connected' : v.connecting ? 'Connecting...' : v.paused ? 'Paused for a game' : 'Not connected') + '</div>';
-      if (v.connected) g += '<div class="sub"><b>' + esc(v.server || '') + '</b>' + (v.country ? ' - ' + esc(v.country) : '') + (v.protocol ? ' - ' + esc(v.protocol) : '') + '</div>';
+      if (v.connected) g += '<div class="sub"><b>' + esc(v.server || '') + '</b>' + (v.country ? ' - ' + esc(v.country) : '') + (v.protocol ? ' - ' + esc(tun(v.protocol)) : '') + '</div>';
       g += '<div class="kv"><span>Kill switch</span><span class="' + (v.killSwitch ? 'good' : '') + '">' + (v.killSwitch ? 'On' : 'Off') + '</span></div>';
       if (v.connected) g += '<div class="kv"><span>Leak check</span><span class="' + (v.leakCheck == 'ok' ? 'good' : v.leakCheck ? 'warn' : '') + '">' + (v.leakCheck == 'ok' ? 'No leaks' : v.leakCheck == 'warn' ? 'Check on the PC' : v.leakCheck == 'fail' ? 'Leak found - check on the PC' : 'Checking...') + '</span></div>';
-      if (!v.connected && !v.connecting && v.next) g += '<div class="kv"><span>Next connect</span><span>' + esc(v.next) + '</span></div>';
+      if (!v.connected && !v.connecting && v.next) g += '<div class="kv"><span>Next connect</span><span>' + esc(tun(v.next)) + '</span></div>';
       if (v.keepTarget && v.target) g += '<div class="kv"><span>Your server</span><span id="vpn_target">' + esc(v.target.length == 2 ? v.target.toUpperCase() : v.target.charAt(0).toUpperCase() + v.target.slice(1)) + '</span></div>';   // v1.20
       if (v.windowsLogin != null) g += '<div class="kv"><span>Windows login</span><span id="vpn_login" class="' + (v.windowsLogin ? 'good' : 'warn') + '">' + (v.windowsLogin ? 'Saved' : 'Needed') + '</span></div>';
       if (v.canConnect || v.canDisconnect) {
@@ -900,10 +902,10 @@ function renderMore(s) {
         if (v.canConnect && v.keepTarget) g += '<div class="note2" id="vpn_keep">A connect from the phone is one-off: Hallow VPN keeps your own server for its Connect button.</div>';
       }
       if (v.keepTarget) {   // v1.20: VPN 1.2.6 says itself what would make Windows ask
-        if (!v.connected && !v.connecting && !v.canConnect) g += '<div class="note2" id="vpn_pc">' + (v.uacConnect ? 'The next connect uses ' + esc(v.next || 'NordLynx') + ' and Windows asks first (UAC) - connect from the PC.' : v.windowsLogin === false ? 'Windows needs your Nord login first - connect once from the PC (Windows shows its sign-in box there).' : 'Connect from the PC.') + '</div>';
-        else if ((v.connected || v.connecting) && !v.canDisconnect) g += '<div class="note2" id="vpn_pc">Windows asks first (UAC) to disconnect ' + esc(v.protocol || 'NordLynx') + ' - disconnect from the PC.</div>';
+        if (!v.connected && !v.connecting && !v.canConnect) g += '<div class="note2" id="vpn_pc">' + (v.uacConnect ? 'The next connect uses the ' + esc(tun(v.next || 'NordLynx')) + ' and Windows asks first (UAC) - connect from the PC.' : v.windowsLogin === false ? 'Windows needs your VPN account sign-in first - connect once from the PC (Windows shows its sign-in box there).' : 'Connect from the PC.') + '</div>';
+        else if ((v.connected || v.connecting) && !v.canDisconnect) g += '<div class="note2" id="vpn_pc">Windows asks first (UAC) to disconnect the ' + esc(tun(v.protocol || 'NordLynx')) + ' - disconnect from the PC.</div>';
       } else if (!v.canConnect && !v.canDisconnect) {
-        if ((v.connected || v.connecting ? v.protocol : v.next) == 'NordLynx') g += '<div class="note2" id="vpn_pc">NordLynx: connect and disconnect only from the PC (Windows asks there first).</div>';
+        if ((v.connected || v.connecting ? v.protocol : v.next) == 'NordLynx') g += '<div class="note2" id="vpn_pc">Fast tunnel: connect and disconnect only from the PC (Windows asks there first).</div>';
         else if (!v.connected && !v.connecting) g += '<div class="note2">Connect from the PC.</div>';
       }
     }
@@ -924,9 +926,9 @@ function renderMore(s) {
   if (ho) {
     g = '<div class="dc full" id="c_home"><h3>Hallow Home' + (ho.running && ho.demo ? ' <span class="sub" id="home_demo">Demo</span>' : '') + '</h3>';
     if (!ho.running) g += notRunning('Hallow Home');
-    else if (!ho.configured) g += '<div class="sub">Set up Home Assistant in Hallow Home on your PC.</div>';
+    else if (!ho.configured) g += '<div class="sub">Set up your smart-home hub in Hallow Home on your PC.</div>';
     else {
-      g += '<div class="kv"><span>Home Assistant</span><span class="' + (ho.connected ? 'good' : 'warn') + '">' + (ho.connected ? (ho.live ? 'Connected, live' : 'Connected') : 'Not connected') + '</span></div>';
+      g += '<div class="kv"><span>Smart-home hub</span><span class="' + (ho.connected ? 'good' : 'warn') + '">' + (ho.connected ? (ho.live ? 'Connected, live' : 'Connected') : 'Not connected') + '</span></div>';
       if (ho.cameras) g += '<div class="kv"><span>Cameras online</span><span class="' + (ho.camerasOnline < ho.cameras ? 'warn' : '') + '">' + ho.camerasOnline + ' of ' + ho.cameras + '</span></div>';
       var fd = ho.feeder, fo = ho.fountain;
       if (fd) g += '<div class="kv"><span>Feeder</span><span class="' + (fd.foodLow || !fd.online ? 'warn' : '') + '">' + (fd.online ? (fd.foodLow ? 'Food low' : 'OK') : 'Offline') + (fd.todayMeals != null ? ' - ' + fd.todayMeals + ' meals today' : '') + '</span></div>' + (fd.nextFeed ? '<div class="kv"><span>Next meal</span><span>' + esc(fd.nextFeed) + '</span></div>' : '');
@@ -1024,7 +1026,7 @@ function torRender() {
   else if (j.old) hd = '<div class="card sub">Update Hallow Torrents to 1.4 or newer to use it from the phone.</div>';
   else {
     var v = last && last.apps2 && last.apps2.vpn;
-    if (j.held == 'vpn' || j.vpnLocked) hd += '<div class="banner" id="tor_lock"><b>Waiting for the VPN</b><div class="sub">Torrents run only over the VPN.</div>' + (v && v.canConnect ? '<div class="dbtns"><button class="btn go" onclick="post({app:\'vpn\',do:\'fastest\'})">Connect Hallow VPN</button></div>' : v && v.running && (v.next == 'NordLynx') ? '<div class="note2">Connect Hallow VPN from the PC (NordLynx).</div>' : '') + '</div>';
+    if (j.held == 'vpn' || j.vpnLocked) hd += '<div class="banner" id="tor_lock"><b>Waiting for the VPN</b><div class="sub">Torrents run only over the VPN.</div>' + (v && v.canConnect ? '<div class="dbtns"><button class="btn go" onclick="post({app:\'vpn\',do:\'fastest\'})">Connect Hallow VPN</button></div>' : v && v.running && (v.next == 'NordLynx') ? '<div class="note2">Connect Hallow VPN from the PC (fast tunnel).</div>' : '') + '</div>';
     else if (j.held == 'game') hd += '<div class="banner"><b>Paused for a game</b>' + (j.game ? '<div class="sub">' + esc(j.game) + '</div>' : '') + '</div>';
     var st = j.stats || {};
     hd += '<div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><b>' + fmtS(j.down) + '</b><small>Down</small></div><div class="stat"><b>' + fmtS(j.up) + '</b><small>Up</small></div><div class="stat"><b>' + j.torrents.length + '</b><small>Torrents</small></div></div>';

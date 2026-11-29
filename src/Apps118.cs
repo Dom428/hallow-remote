@@ -383,7 +383,7 @@ namespace HallowRemote
                 if (d == "disconnect")
                 {
                     if (!(bool)v["connected"] && !(bool)v["connecting"]) return R(false, "Hallow VPN isn't connected");
-                    if (!(bool)v["canDisconnect"]) return R(false, "NordLynx needs a click on the PC (Windows asks first) - disconnect from the PC");
+                    if (!(bool)v["canDisconnect"]) return R(false, "The fast tunnel needs a click on the PC (Windows asks first) - disconnect from the PC");
                     err = Family.Error(Family.Send("VPN", "disconnect", 8000), "Hallow VPN isn't running"); if (err != null) return R(false, Scrub(err));
                     if (Log != null) Log("VPN disconnecting"); return R(true, "Disconnecting");
                 }
@@ -391,7 +391,7 @@ namespace HallowRemote
                 if (v.ContainsKey("keepTarget")) return VpnConnect126(v, d);   // v1.20: VPN 1.2.6+ - its own UAC answer, and the remembered server is kept
                 lock (typeof(Server)) vpnNextCache = null;
                 var next = VpnNext(Family.StatusFile("VPN") ?? new Dictionary<string, object>());
-                if (next != "IKEv2") return R(false, next == "NordLynx" ? "The next connect uses NordLynx, which needs a click on the PC - connect from the PC" : "Hallow VPN didn't say which protocol it would use - connect from the PC");
+                if (next != "IKEv2") return R(false, next == "NordLynx" ? "The next connect uses the fast tunnel, which needs a click on the PC - connect from the PC" : "Hallow VPN didn't say which tunnel it would use - connect from the PC");
                 var r = Family.Send("VPN", "connect " + (d == "gaming" ? "gaming" : "fastest"), 8000);
                 err = Family.Error(r, "Hallow VPN isn't running"); if (err != null) return R(false, Scrub(err));
                 if (Log != null) Log("VPN connecting"); return R(true, d == "gaming" ? "Connecting to the best server for gaming" : "Connecting to the fastest server");
