@@ -7,6 +7,13 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.25
+- For Hallow Remote for Android 1.1 (in the android folder): a Clips tab (your recent Hallow Clips with pictures -
+  watch, trim, save to the phone or share) and a Home devices tab (Hallow Home's feeder, fountain, door lock shown only,
+  alerts). Phone app tab: "Clips on the phone" (on) and "Cameras on the phone" (OFF by default - camera pictures need
+  a Home Assistant token of Hallow Remote's own, kept encrypted on this PC). Home alerts can be phone notices.
+  The phone page works exactly as before.
+
 WHAT'S NEW IN 1.24
 - Photo backup for Hallow Photos: Hallow Photos for Android (in the androidphotos folder - use Copy Photos app link on
   the Phone app tab) backs up your phone's photos and videos through this same link into Hallow Photos on this PC,

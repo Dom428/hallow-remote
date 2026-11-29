@@ -122,6 +122,7 @@ namespace HallowRemote
                 NotePhone(headers);
                 int status; var res = PowerRequest(p, out status); json(status, res); return true;
             }
+            if (Phone125Request(client, st, headers, method, rest)) return true;   // v1.25: Clips and Home devices for the app
             if (method != "GET") { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes("Only GET")); return true; }
             if (rest == "/api/phone/hello")
             {
@@ -129,7 +130,8 @@ namespace HallowRemote
                 var m = AppManifest(AndroidDir);
                 json(200, new Dictionary<string, object> { { "ok", true }, { "version", Program.Version }, { "pc", Environment.MachineName }, { "csrf", CsrfToken }, { "https", cert != null },
                     { "allows", new Dictionary<string, object> { { "input", S.AllowInput }, { "clipboard", S.AllowClipboard }, { "peek", S.AllowPeek }, { "upload", S.AllowUpload }, { "maxMB", (int)(UploadMax / 1048576) },
-                        { "events", S.AllowAppEvents }, { "sleep", S.AllowAppSleep }, { "shutdown", S.AllowAppShutdown } } },
+                        { "events", S.AllowAppEvents }, { "sleep", S.AllowAppSleep }, { "shutdown", S.AllowAppShutdown },
+                        { "clips", S.AllowAppClips }, { "cameras", S.AllowAppCameras } } },   // v1.25
                     { "wol", WolCard() }, { "boot", Boot },
                     { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                 return true;
@@ -194,7 +196,7 @@ namespace HallowRemote
 
         // the watcher: what the phone web page notices while it's open, noticed here for the app (only while the switch is on and a
         // phone with the app has been seen). Status files and the apps' own status only - names of torrents never go into a notice.
-        class Seen { public string Clip; public int TorDone = -1, Threats = -1, Damaged = -1; public bool Scanning; public string Assist; }
+        class Seen { public string Clip; public int TorDone = -1, Threats = -1, Damaged = -1; public bool Scanning; public string Assist; public HashSet<string> Home; }
         bool eventWatch;
         void StartEventWatch()
         {
@@ -223,6 +225,7 @@ namespace HallowRemote
             var v = Family.Running("Vault") ? Vault() : null; if (v != null) s.Damaged = (int)Num(Get(v, "damaged"));
             var a = AssistState(); if (a != null) s.Assist = a["session"] as string;
             if (g != null) lastGuardResult = Get(g, "lastResult") as string;
+            s.Home = HomeAlertsNow();   // v1.25
             return s;
         }
         string lastGuardResult;
@@ -242,6 +245,7 @@ namespace HallowRemote
                 if (s.Assist == "asking") AddEvent("assist", "Remote help", "Someone is asking to connect to your PC");
                 else if (s.Assist == "connected") AddEvent("assist", "Remote help", "Someone is connected to your PC");
             }
+            CompareHome(p.Home, s.Home);   // v1.25: Hallow Home alerts
         }
 
         // ---- sleep / shut down from the app: confirm on the phone, then 10 seconds on the PC to cancel

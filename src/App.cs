@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.24.0.0")]
-[assembly: AssemblyFileVersion("1.24.0.0")]
+[assembly: AssemblyVersion("1.25.0.0")]
+[assembly: AssemblyFileVersion("1.25.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.24";
+        public const string Version = "1.25";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -388,6 +388,27 @@ namespace HallowRemote
             sw(pa, "Notices on the phone - clip saved, download finished, threat found, backup problem, someone asking to connect", S.AllowAppEvents, v => { S.AllowAppEvents = v; S.Save(); });
             sw(pa, "Put this PC to sleep (this PC shows a 10-second notice with Cancel first)", S.AllowAppSleep, v => { S.AllowAppSleep = v; S.Save(); });
             sw(pa, "Shut down this PC (with the same 10-second notice)", S.AllowAppShutdown, v => { S.AllowAppShutdown = v; S.Save(); });
+            // v1.25: the app's Clips and Home devices tabs
+            sw(pa, "Clips on the phone - the app's Clips tab lists your recent Hallow Clips with pictures, plays them, and trims, saves or shares them on the phone", S.AllowAppClips, v => { S.AllowAppClips = v; S.Save(); });
+            sw(pa, "Cameras on the phone - still pictures from your cameras on the app's Home devices tab", S.AllowAppCameras, v => { S.AllowAppCameras = v; S.Save(); ((UIElement)camBox.Parent).Visibility = v || Snap.On ? Visibility.Visible : Visibility.Collapsed; });
+            pa.Children.Add(Muted("Off unless you turn it on: pictures of your home are the most private thing this PC could share. The feeder, fountain, lock state and alerts show on the phone either way (the lock is never unlocked from it).", 11.5));
+            camBox = new StackPanel { Visibility = S.AllowAppCameras || Snap.On ? Visibility.Visible : Visibility.Collapsed };
+            camBox.Children.Add(Muted("Hallow Home keeps its Home Assistant token to itself, so camera pictures need a token of Hallow Remote's own: in Home Assistant, your profile > Security > Long-lived access tokens > Create token, then paste it here. It's kept encrypted for your Windows user and never leaves this PC - the phone only gets the pictures, and only while it shows them.", 11.5));
+            var haUrl = new TextBox { Style = (Style)FindResource("Field"), Margin = new Thickness(0, 4, 0, 8), Text = S.HaUrl ?? "" };
+            var haToken = new PasswordBox { FontSize = 12.5, Background = Brushes.Transparent, Foreground = (Brush)FindResource("Text"), CaretBrush = (Brush)FindResource("Text"), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+            var tokenBox = new Border { Background = (Brush)FindResource("Bg"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 0, 8, 0), Height = 32, Margin = new Thickness(0, 4, 0, 8), Child = haToken };
+            camBox.Children.Add(Muted("Home Assistant address (blank: the one Hallow Home uses)", 11.5)); camBox.Children.Add(haUrl);
+            camBox.Children.Add(Muted("Token" + (!Snap.On && Server.HasHaToken() ? " (one is saved - paste a new one to replace it)" : ""), 11.5)); camBox.Children.Add(tokenBox);
+            var camState = Muted("", 11.5);
+            var camSave = Ghost("Save"); camSave.HorizontalAlignment = HorizontalAlignment.Left;
+            camSave.Click += (s, e) =>
+            {
+                S.HaUrl = haUrl.Text.Trim(); S.Save();
+                var err = haToken.Password.Length > 0 ? Server.SetHaToken(haToken.Password) : null; haToken.Clear();
+                camState.Text = err ?? (server.HaAddress() == null ? "Saved - but that address doesn't look right (http://... or https://...)." : Server.HasHaToken() ? "Saved. The phone shows your cameras on its Home devices tab." : "Saved - now paste a token.");
+            };
+            camBox.Children.Add(camSave); camBox.Children.Add(camState);
+            var camCard = Card(camBox, 6); camCard.Visibility = camBox.Visibility; camBox.Visibility = Visibility.Visible; pa.Children.Add(camCard);
             pa.Children.Add(Muted("Mouse, clipboard, screen peek and files follow the switches under Permissions, as on the phone page.", 11.5));
             pa.Children.Add(Head("Wake this PC from the phone"));
             var card = Server.WolCard();
@@ -495,7 +516,7 @@ namespace HallowRemote
             ShowHttpsNote(Snap.On ? "gaming-pc.tail1234.ts.net" : Tls.TailscaleName(), server.TlsProblem);   // --snap never asks Tailscale
         }
         // ---- v1.23: the Phone app page - the app's download code (the link + "app": the APK this PC holds), and the phones that use it
-        Image appQr; TextBlock appInfo; StackPanel phonesList; TextBlock photosInfo;
+        Image appQr; TextBlock appInfo; StackPanel phonesList; TextBlock photosInfo; StackPanel camBox;   // v1.25: the cameras setup
         // v1.24: whether Hallow Photos on this PC takes photos (its receive.json), and the Photos app this PC carries
         void ShowPhotosInfo()
         {
