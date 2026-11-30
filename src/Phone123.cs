@@ -133,7 +133,7 @@ namespace HallowRemote
                     { "allows", new Dictionary<string, object> { { "input", S.AllowInput }, { "clipboard", S.AllowClipboard }, { "peek", S.AllowPeek }, { "upload", S.AllowUpload }, { "maxMB", (int)(UploadMax / 1048576) },
                         { "events", S.AllowAppEvents }, { "sleep", S.AllowAppSleep }, { "shutdown", S.AllowAppShutdown },
                         { "clips", S.AllowAppClips }, { "cameras", S.AllowAppCameras } } },   // v1.25
-                    { "wol", WolCard() }, { "boot", Boot },
+                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs)
                     { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                 return true;
             }

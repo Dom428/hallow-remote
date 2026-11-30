@@ -250,6 +250,7 @@ namespace HallowRemote
                 case "vpn": return TimeSpan.FromSeconds(5);
                 case "tor:search": return TimeSpan.FromSeconds(4);
                 case "tor:add": return TimeSpan.FromSeconds(2);
+                case "tor:remove": return TimeSpan.FromSeconds(2);   // v1.27
                 case "fin": return TimeSpan.FromSeconds(2);
                 case "gear:refresh": return TimeSpan.FromSeconds(10);   // v1.20 (Hallow Gear itself allows one every 30 s)
                 case "auth:backup": return TimeSpan.FromSeconds(10);   // v1.19
@@ -305,7 +306,7 @@ namespace HallowRemote
             switch (app)
             {
                 case "vpn": return d == "fastest" || d == "gaming" || d == "disconnect" ? "vpn" : null;
-                case "tor": return d == "pause" || d == "resume" ? "tor:one" : d == "pauseall" || d == "resumeall" ? "tor:all" : d == "add" || d == "searchadd" ? "tor:add" : d == "search" ? "tor:search" : null;
+                case "tor": return d == "pause" || d == "resume" ? "tor:one" : d == "pauseall" || d == "resumeall" ? "tor:all" : d == "add" || d == "searchadd" ? "tor:add" : d == "search" ? "tor:search" : d == "remove" ? "tor:remove" : null;   // v1.27: + remove
                 case "home": return d == "feed" ? "home:feed" : null;
                 case "fin": return d == "lock" ? "fin" : null;
                 case "gear": return d == "refresh" ? "gear:refresh" : null;   // v1.20
@@ -337,7 +338,8 @@ namespace HallowRemote
             {
                 string id, cat, sid; p.TryGetValue("id", out id); p.TryGetValue("cat", out cat); p.TryGetValue("sid", out sid);
                 if ((d == "search" || d == "searchadd") && !string.IsNullOrEmpty(sid) && !SidRx.IsMatch(sid)) return R(false, "Reload the page and try again");
-                if ((d == "pause" || d == "resume") && (id == null || !Regex.IsMatch(id, "^[0-9a-f]{16}$"))) return R(false, "Not one of your torrents");
+                if ((d == "pause" || d == "resume" || d == "remove") && (id == null || !Regex.IsMatch(id, "^[0-9a-f]{16}$"))) return d == "remove" ? TorFail("Not one of your torrents") : R(false, "Not one of your torrents");
+                if (d == "remove") { string fs; p.TryGetValue("files", out fs); if (!string.IsNullOrEmpty(fs) && fs != "0" && fs != "1") return TorFail("files must be 0 or 1"); }   // v1.27
                 if (d == "searchadd" && (id == null || !Regex.IsMatch(id, "^[A-Za-z0-9_-]{1,16}$"))) return R(false, "Search again");
                 if ((d == "add" || d == "searchadd" || d == "search") && !string.IsNullOrEmpty(cat) && !CatRx.IsMatch(cat)) return R(false, "Not a category name");
                 if (d == "add")
@@ -401,6 +403,7 @@ namespace HallowRemote
             var pong = Family.Send("Torrents", "ping", 1500); if (pong == null) return R(false, "Hallow Torrents isn't running");
             string ver = null; try { ver = Get(js.Deserialize<Dictionary<string, object>>(pong.Substring(3)), "version") as string; } catch { }
             if (!VerAtLeast(ver, 1, 4)) return R(false, "Update Hallow Torrents to 1.4 or newer for this");
+            if (d == "remove") return TorRemove(ver, p);   // v1.27 (Tor127.cs)
             string cat; p.TryGetValue("cat", out cat); var catPart = string.IsNullOrEmpty(cat) ? "" : " --category " + cat;
             if (d == "pauseall" || d == "resumeall")
             {

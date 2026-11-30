@@ -254,11 +254,13 @@ namespace HallowRemote
                 if ((rest.StartsWith("/api/phone/") || rest == "/api/events" || rest == "/api/power" || rest.StartsWith("/api/app/") || rest == "/app" || rest == "/hub" || rest.StartsWith("/hub/")) && PhoneRequest(client, st, headers, parts[0], rest, q, buf, bodyAt, n)) return;   // v1.23: Hallow Remote for Android
                 if ((rest.StartsWith("/api/photos/") || rest == "/photos-app") && PhotosRequest(client, st, headers, parts[0], rest, q, buf, bodyAt, n)) return;   // v1.24: Hallow Photos for Android
                 // v1.11: POST only for a file from the phone (streamed to disk); everything else stays GET
-                if ((parts[0] == "POST") != (rest == "/api/upload" || rest == "/api/keys/change" || rest == "/api/act")) { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes(parts[0] == "POST" ? "Only GET" : "Only POST")); return; }
+                if ((parts[0] == "POST") != (rest == "/api/upload" || rest == "/api/keys/change" || rest == "/api/act" || rest == "/api/torrentfile")) { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes(parts[0] == "POST" ? "Only GET" : "Only POST")); return; }
                 if (rest == "/api/upload") { int code; var res = Upload(client, st, headers, q, buf, bodyAt, n, out code); Changed(); Send(st, code, "application/json", Encoding.UTF8.GetBytes(res)); }
                 else if (rest == "/api/keys/change") KeysChange(client, st, headers, buf, bodyAt, n);   // v1.12: a sealed change from the phone's Keys tab, passed to Hallow Keys
                 else if (rest == "/api/act") ActRequest(client, st, headers, q, buf, bodyAt, n);   // v1.18: the newer apps' actions (CSRF token, same origin, rate limit)
                 else if (rest == "/api/torrents") { client.SendTimeout = 10000; Send(st, 200, "application/json", Encoding.UTF8.GetBytes(TorrentsJson())); }   // v1.18: Hallow Torrents' list (names only on the phone page)
+                else if (rest == "/api/torrentfile") TorrentFileRequest(client, st, headers, q, buf, bodyAt, n);   // v1.27: a .torrent file from the phone (CSRF token, same origin, rate limit)
+                else if (rest.StartsWith("/api/torrent/")) { client.SendTimeout = 10000; Send(st, 200, "application/json", Encoding.UTF8.GetBytes(js.Serialize(TorrentDetail(rest.Substring(13))))); }   // v1.27: one torrent's details (Tor127.cs)
                 else if (rest.StartsWith("/api/get/"))   // v1.11: a file from the PC's "Send to phone" list, by its random id
                 {
                     var o = OutgoingById(rest.Substring(9));

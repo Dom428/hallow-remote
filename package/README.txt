@@ -7,6 +7,11 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.27
+- Torrents on the phone, for Hallow Remote for Android 1.3 and Hallow Torrents 1.16: tap a torrent to see its
+  details (time left, speeds, peers, files), remove it (its files can go to your PC's Recycle Bin - never deleted
+  for good), and add a .torrent file from the phone. Like every add, it waits for the VPN.
+
 WHAT'S NEW IN 1.26
 - Hallow Hub for Android (in the android\hub folder): one app on your phone that installs and updates all the Hallow
   phone apps from this PC, and shows how each one is doing. Phone app tab > Hallow Hub: scan its code with your Android
