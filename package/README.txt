@@ -7,6 +7,13 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.28
+- Pages between your phone and Hallow Browser (Hallow Remote for Android 1.5, Hallow Browser 1.28): share a page on
+  the phone to "Open on PC in Hallow Browser" and it opens in a new tab on this PC; "Send to phone" in Hallow Browser
+  shows the page as a notice on the phone. If Hallow Browser isn't open, nothing starts by itself - the link waits on
+  the Phone tab for you to open. Switch: Phone app tab > "Links between the phone and Hallow Browser" (on).
+- Hallow Photos 1.1's lossless turns reach Hallow Photos for Android 1.2.
+
 WHAT'S NEW IN 1.27
 - Torrents on the phone, for Hallow Remote for Android 1.3 and Hallow Torrents 1.16: tap a torrent to see its
   details (time left, speeds, peers, files), remove it (its files can go to your PC's Recycle Bin - never deleted

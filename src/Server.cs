@@ -51,7 +51,8 @@ namespace HallowRemote
         [DataMember] public bool AllowAppClips = true;      // v1.25: the app's Clips tab (list, pictures, play, save / share on the phone) - the phone page shows clips since 1.2
         [DataMember] public bool AllowAppCameras = false;   // v1.25: camera pictures on the app's Home devices tab (off by default - the most private thing this PC could share)
         [DataMember] public string HaUrl = "";              // v1.25: Home Assistant for those pictures (blank = Hallow Home's address); its token is in ha-token.dat (DPAPI)
-        [OnDeserializing] void D(StreamingContext c) { AllowAppClips = true; AllowAppCameras = false; HaUrl = ""; AllowPhotos = true; AllowAppEvents = true; AllowAppSleep = true; AllowAppShutdown = false; PhoneApps = new List<PhoneApp>(); WinW = 600; WinH = 640; Look = "follow"; AllowUpload = false; UploadMaxMB = 200; Outbox = new List<Outgoing>(); Launchers = new List<Launcher>(); AllowClipboard = false; AllowPeek = false; Code = ""; Network = "tailscale"; Port = 5480; TrayOnClose = true; UseHallowIcon = true; UseHallowAccent = true; LastCrashShown = ""; Buttons = new List<MyButton>(); AllowInput = false; LastUpdateCheck = ""; }
+        [DataMember] public bool AllowAppLinks = true;      // v1.28: links shared on the phone open in Hallow Browser on this PC (and pages from Hallow Browser reach the phone as notices)
+        [OnDeserializing] void D(StreamingContext c) { AllowAppLinks = true; AllowAppClips = true; AllowAppCameras = false; HaUrl = ""; AllowPhotos = true; AllowAppEvents = true; AllowAppSleep = true; AllowAppShutdown = false; PhoneApps = new List<PhoneApp>(); WinW = 600; WinH = 640; Look = "follow"; AllowUpload = false; UploadMaxMB = 200; Outbox = new List<Outgoing>(); Launchers = new List<Launcher>(); AllowClipboard = false; AllowPeek = false; Code = ""; Network = "tailscale"; Port = 5480; TrayOnClose = true; UseHallowIcon = true; UseHallowAccent = true; LastCrashShown = ""; Buttons = new List<MyButton>(); AllowInput = false; LastUpdateCheck = ""; }
         [OnDeserialized] void After(StreamingContext c) { if (Buttons == null) Buttons = new List<MyButton>(); if (Launchers == null) Launchers = new List<Launcher>(); if (Outbox == null) Outbox = new List<Outgoing>(); if (PhoneApps == null) PhoneApps = new List<PhoneApp>(); }
         // HALLOW_REMOTE_TESTDIR (developer tests only): settings and the other apps' files come from that folder instead, so tests never touch the real ones
         public static string TestDir { get { var t = Environment.GetEnvironmentVariable("HALLOW_REMOTE_TESTDIR"); return string.IsNullOrEmpty(t) ? null : t; } }
@@ -190,7 +191,7 @@ namespace HallowRemote
         public string StatusJson()
         {
             return Family.Json(new Dictionary<string, object> { { "app", "Remote" }, { "version", Program.Version }, { "updated", Family.Time(DateTime.Now) }, { "running", true },
-                { "network", S.Network }, { "address", Address }, { "port", S.Port }, { "listening", listener != null }, { "https", cert != null }, { "httpsProblem", TlsProblem }, { "paused", Paused }, { "ownIcon", OwnIcon }, { "lastCrash", LastCrashIso() }, { "error", Error } });
+                { "network", S.Network }, { "address", Address }, { "port", S.Port }, { "listening", listener != null }, { "https", cert != null }, { "httpsProblem", TlsProblem }, { "paused", Paused }, { "ownIcon", OwnIcon }, { "linksWaiting", Waiting.Count }, { "lastCrash", LastCrashIso() }, { "error", Error } });
         }
         static string LastCrashIso() { var t = Crash.LastTime(); return t == null ? null : Family.Time(t.Value); }
         public void WriteStatus() { if (!Snap.On) Family.WriteStatus(StatusJson()); }
@@ -201,6 +202,9 @@ namespace HallowRemote
             if (RemoteSettings.TestDir != null && line.StartsWith("test-event ")) { var ty = line.Substring(11).Trim(); if (!new[] { "clip", "torrent", "threat", "backup", "assist", "home" }.Contains(ty)) return "error unknown type"; AddEvent(ty, "Test notice", "A made-up " + ty + " notice"); return "ok"; }   // v1.23: developer tests only (a test folder)
             if (RemoteSettings.TestDir != null && line.StartsWith("test-ha-token ")) { var e = SetHaToken(line.Substring(14)); return e == null ? "ok" : "error " + e; }   // v1.25: developer tests only (a stand-in Home Assistant on 127.0.0.1)
             if (line.StartsWith("keys-share ")) return KeysShare(line.Substring(11));   // v1.12: Hallow Keys asks for a one-time share link
+            if (line.StartsWith("phone-link ")) return PhoneLinkCmd(line.Substring(11));   // v1.28: Hallow Browser's "Send to phone"
+            if (RemoteSettings.TestDir != null && line == "test-links") return "ok " + Family.Json(Waiting.Select(w => (object)new Dictionary<string, object> { { "id", w.Id }, { "host", w.Host } }).ToList());   // v1.28: developer tests only (ids and hosts - the window's list)
+            if (RemoteSettings.TestDir != null && line.StartsWith("test-link-open ")) { var e = OpenWaiting(line.Substring(15).Trim()); return e == null ? "ok" : "error " + e; }   // v1.28: developer tests only (the window's Open button)
             if (line.StartsWith("auth-offer")) { var sp = line.IndexOf(' '); if (sp > 0) { var c = line.Substring(0, sp); if (c == "auth-offer" || c == "auth-offer-state" || c == "auth-offer-cancel") return AuthOfferCmd(c, line.Substring(sp + 1)); } }   // v1.19: Hallow Keys -> Hallow Authenticator
             return "error unknown command";
         }

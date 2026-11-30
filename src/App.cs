@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.27.0.0")]
-[assembly: AssemblyFileVersion("1.27.0.0")]
+[assembly: AssemblyVersion("1.28.0.0")]
+[assembly: AssemblyFileVersion("1.28.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.27";
+        public const string Version = "1.28";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -144,6 +144,10 @@ namespace HallowRemote
             }));
             server.PowerDone = () => Dispatcher.BeginInvoke(new Action(() => { if (powerToast != null) try { powerToast.Close(); } catch { } powerToast = null; }));
             server.PhonesChanged = () => Dispatcher.BeginInvoke(new Action(RefreshPhones));
+            // v1.28: links between the phone and Hallow Browser - a line in the log (never the address), the waiting list, and one notice
+            server.LinkNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));
+            server.LinksChanged = () => Dispatcher.BeginInvoke(new Action(RefreshLinks));
+            server.LinkWaitingNotice = () => Dispatcher.BeginInvoke(new Action(() => Notify("Hallow Remote", "A link from your phone is waiting - Hallow Browser isn't open. Open Hallow Remote to open it.")));
             // v1.11: drop files on this window to put them on the "Send to phone" list
             AllowDrop = true;
             DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
@@ -263,6 +267,7 @@ namespace HallowRemote
             btns.Children.Add(copy); btns.Children.Add(open); btns.Children.Add(renew);
             info.Children.Add(btns);
             pair.Children.Add(info);
+            linksBox = new StackPanel(); linksCard = Card(linksBox, 12); ph.Children.Add(linksCard); RefreshLinks();   // v1.28: links from the phone waiting for Hallow Browser (on top while there are any)
             ph.Children.Add(Card(pair, 12));
             onSwitch = new CheckBox { Content = new TextBlock { Text = "Remote on (your phone can reach this PC)", TextWrapping = TextWrapping.Wrap }, IsChecked = !paused, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 16, 0, 2) };
             onSwitch.Click += (s, e) => { if ((onSwitch.IsChecked == true) == paused) Invoke("pause"); onSwitch.IsChecked = !paused; };
@@ -390,6 +395,7 @@ namespace HallowRemote
             sw(pa, "Shut down this PC (with the same 10-second notice)", S.AllowAppShutdown, v => { S.AllowAppShutdown = v; S.Save(); });
             // v1.25: the app's Clips and Home devices tabs
             sw(pa, "Clips on the phone - the app's Clips tab lists your recent Hallow Clips with pictures, plays them, and trims, saves or shares them on the phone", S.AllowAppClips, v => { S.AllowAppClips = v; S.Save(); });
+            sw(pa, "Links between the phone and Hallow Browser - share a page on the phone to \"Open on PC in Hallow Browser\", and Send to phone in Hallow Browser shows it on the phone", S.AllowAppLinks, v => { S.AllowAppLinks = v; S.Save(); });   // v1.28
             sw(pa, "Cameras on the phone - still pictures from your cameras on the app's Home devices tab", S.AllowAppCameras, v => { S.AllowAppCameras = v; S.Save(); ((UIElement)camBox.Parent).Visibility = v || Snap.On ? Visibility.Visible : Visibility.Collapsed; });
             pa.Children.Add(Muted("Off unless you turn it on: pictures of your home are the most private thing this PC could share. The feeder, fountain, lock state and alerts show on the phone either way (the lock is never unlocked from it).", 11.5));
             camBox = new StackPanel { Visibility = S.AllowAppCameras || Snap.On ? Visibility.Visible : Visibility.Collapsed };
@@ -572,6 +578,38 @@ namespace HallowRemote
             hubInfo.Text = ver == null ? "Hallow Hub installs and updates all the Hallow phone apps from this PC. This copy of Hallow Remote doesn't carry it yet - it comes with the Hallow Remote download (android\\hub next to HallowRemote.exe)."
                 : "Scan this to get Hallow Hub " + ver + " for Android. It installs and updates all the Hallow phone apps from this PC - each one checked against this PC's signed app list first - and shows how each app is doing. Pair it with the code on the Phone tab.";
             hubList.Text = c == null ? "No app list on this PC yet." : Server.HubSummary(c);
+        }
+        // ---- v1.28: links from the phone that wait for Hallow Browser (it wasn't open) - Open starts it only because you clicked
+        StackPanel linksBox; Border linksCard; bool snapLinks;   // --snap: made-up links only for their own pictures
+        void RefreshLinks()
+        {
+            if (linksBox == null) return;
+            linksBox.Children.Clear();
+            var list = Snap.On ? !snapLinks ? new List<Server.WaitingLink>() : new List<Server.WaitingLink> { new Server.WaitingLink { Id = "snap1", Url = "https://www.example.com/guides/boss-fight-tips", Host = "example.com", Time = DateTime.Today.AddHours(14).AddMinutes(5) },
+                new Server.WaitingLink { Id = "snap2", Url = "https://store.example.net/game/123456/made-up-game", Host = "store.example.net", Time = DateTime.Today.AddHours(14).AddMinutes(9) } } : server.Waiting;
+            linksCard.Visibility = list.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (list.Count == 0) return;
+            linksBox.Children.Add(new TextBlock { Text = list.Count == 1 ? "A link from your phone" : list.Count + " links from your phone", FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) });
+            linksBox.Children.Add(Muted("Hallow Browser wasn't open, so nothing was started. Open a link here when you want it - links wait until Hallow Remote closes (24 hours at most).", 11.5));
+            var note = Muted("", 11.5); note.Visibility = Visibility.Collapsed;
+            var newest = list[list.Count - 1];
+            foreach (var l in list.AsEnumerable().Reverse())
+            {
+                var item = l;
+                var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+                var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                var open = new Button { Content = "Open", Style = (Style)FindResource(item == newest ? "Accent" : "Ghost"), Margin = new Thickness(4, 0, 0, 0), ToolTip = "In Hallow Browser (starts it if it isn't open)" };
+                var copy = Ghost("Copy"); var drop = Ghost("Dismiss");
+                open.Click += (s, e) => { var why = server.OpenWaiting(item.Id); if (why != null) { note.Text = why; note.Visibility = Visibility.Visible; } };
+                copy.Click += (s, e) => { try { Clipboard.SetText(item.Url); state.Text = "Link copied."; } catch { } };
+                drop.Click += (s, e) => server.DropWaiting(item.Id);
+                acts.Children.Add(copy); acts.Children.Add(drop); acts.Children.Add(open);
+                DockPanel.SetDock(acts, Dock.Right); row.Children.Add(acts);
+                var at = item.Url.IndexOf("//", StringComparison.Ordinal); var rest = at < 0 ? item.Url : item.Url.Substring(at + 2);
+                row.Children.Add(TwoLines(item.Host, rest + "  \u00B7  " + item.Time.ToString("HH:mm"), item.Url));
+                linksBox.Children.Add(row);
+            }
+            linksBox.Children.Add(note);
         }
         void RefreshPhones()
         {
@@ -898,6 +936,10 @@ namespace HallowRemote
             Snap.Save(this, System.IO.Path.Combine(dir, "main.png"), Width, Height);                 // v1.19: the default size (fits 1366x768)
             Snap.Save(this, System.IO.Path.Combine(dir, "main-1080.png"), 760, 960);              // made bigger on a 1920x1080 screen
             Snap.Save(this, System.IO.Path.Combine(dir, "main-narrow.png"), MinWidth, MinHeight); // v1.22: the smallest it goes
+            snapLinks = true; RefreshLinks();                                                         // v1.28: links from the phone waiting for Hallow Browser (made-up)
+            Snap.Save(this, System.IO.Path.Combine(dir, "links-waiting.png"), Width, Height);
+            Snap.Save(this, System.IO.Path.Combine(dir, "links-waiting-narrow.png"), MinWidth, MinHeight);
+            snapLinks = false; RefreshLinks();
             foreach (var list in new[] { appsList, outList })                                       // the first row as it looks under the mouse
             {
                 var row = list.Children.Count > 0 ? list.Children[0] as Border : null; var dp = row == null ? null : row.Child as DockPanel;

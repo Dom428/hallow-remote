@@ -333,7 +333,7 @@ namespace HallowRemote
         }
 
         // ---- the library Hallow Photos lists (library.json: root + items). Read again only when the file changes.
-        public class PhotoItem { public string Id, Path, Sha, Type, Album, Name; public long Size; public DateTime Taken; public int W, H; public double? Lat, Lon; }
+        public class PhotoItem { public string Id, Path, Sha, Type, Album, Name; public long Size; public DateTime Taken; public int W, H, Rot; public double? Lat, Lon; }   // v1.28: Rot - Hallow Photos 1.1's lossless turn (0 / 90 / 180 / 270)
         public class PhotoIndex
         {
             public string Root; public List<PhotoItem> Items = new List<PhotoItem>();
@@ -364,6 +364,7 @@ namespace HallowRemote
                         var it = new PhotoItem { Id = Get(d, "id") as string, Path = Get(d, "p") as string, Sha = Get(d, "sha") as string, Type = Get(d, "type") as string ?? "image", Album = Get(d, "album") as string, Size = (long)Num(Get(d, "size")), W = (int)Num(Get(d, "w")), H = (int)Num(Get(d, "h")) };
                         DateTime t; if (!DateTime.TryParse(Get(d, "t") as string ?? "", CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) t = DateTime.MinValue; it.Taken = t;
                         if (Get(d, "lat") != null && Get(d, "lon") != null) { it.Lat = Num(Get(d, "lat")); it.Lon = Num(Get(d, "lon")); }
+                        it.Rot = PhotoRot(Get(d, "rot"));   // v1.28
                         if (it.Id == null || !IdRx.IsMatch(it.Id) || string.IsNullOrEmpty(it.Path) || idx.Ids.ContainsKey(it.Id)) continue;
                         it.Name = System.IO.Path.GetFileName(it.Path);
                         idx.Items.Add(it); idx.Ids[it.Id] = it; if (it.Sha != null && !idx.Shas.ContainsKey(it.Sha)) idx.Shas[it.Sha] = it;
@@ -393,7 +394,15 @@ namespace HallowRemote
             if (i.W > 0 && i.H > 0) { d["w"] = i.W; d["h"] = i.H; }
             if (i.Album != null) d["album"] = i.Album;
             if (i.Lat.HasValue) { d["lat"] = Math.Round(i.Lat.Value, 5); d["lon"] = Math.Round(i.Lon.Value, 5); }
+            if (i.Rot != 0) d["rot"] = i.Rot;   // v1.28: only when Hallow Photos turned it (absent = 0)
             return d;
+        }
+        // v1.28: "rot" in library.json - whole degrees, only 90 / 180 / 270; anything else (text, fractions, other angles, true) is 0 and left out
+        public static int PhotoRot(object o)
+        {
+            if (o == null || o is string || o is bool) return 0;
+            decimal v; try { v = Convert.ToDecimal(o, CultureInfo.InvariantCulture); } catch { return 0; }
+            return v == 90m || v == 180m || v == 270m ? (int)v : 0;
         }
         Dictionary<string, object> LibraryReply(Dictionary<string, string> q)
         {

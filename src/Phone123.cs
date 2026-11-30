@@ -122,6 +122,7 @@ namespace HallowRemote
                 NotePhone(headers);
                 int status; var res = PowerRequest(p, out status); json(status, res); return true;
             }
+            if (Links128Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.28: a link from the phone into Hallow Browser
             if (Hub126Request(client, st, headers, method, rest)) return true;   // v1.26: the app catalog for Hallow Hub for Android
             if (Phone125Request(client, st, headers, method, rest)) return true;   // v1.25: Clips and Home devices for the app
             if (method != "GET") { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes("Only GET")); return true; }
@@ -132,8 +133,8 @@ namespace HallowRemote
                 json(200, new Dictionary<string, object> { { "ok", true }, { "version", Program.Version }, { "pc", Environment.MachineName }, { "csrf", CsrfToken }, { "https", cert != null },
                     { "allows", new Dictionary<string, object> { { "input", S.AllowInput }, { "clipboard", S.AllowClipboard }, { "peek", S.AllowPeek }, { "upload", S.AllowUpload }, { "maxMB", (int)(UploadMax / 1048576) },
                         { "events", S.AllowAppEvents }, { "sleep", S.AllowAppSleep }, { "shutdown", S.AllowAppShutdown },
-                        { "clips", S.AllowAppClips }, { "cameras", S.AllowAppCameras } } },   // v1.25
-                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs)
+                        { "clips", S.AllowAppClips }, { "cameras", S.AllowAppCameras }, { "links", S.AllowAppLinks } } },   // v1.25; v1.28: links
+                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs)
                     { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                 return true;
             }
@@ -162,15 +163,15 @@ namespace HallowRemote
         }
 
         // ---- notices for the app (memory only: the newest 50 of this run)
-        class PhoneEvent { public long Seq; public string Type, Title, Body; public DateTime Time; }
+        class PhoneEvent { public long Seq; public string Type, Title, Body, Url; public DateTime Time; }   // v1.28: Url - a "link" notice (a page from Hallow Browser)
         readonly List<PhoneEvent> events = new List<PhoneEvent>(); long eventSeq;
         readonly object evLock = new object();
         public readonly string Boot = NewToken().Substring(0, 12);   // a new id each run, so the app knows the numbering started again
-        public void AddEvent(string type, string title, string body)
+        public void AddEvent(string type, string title, string body, string url = null)
         {
             lock (evLock)
             {
-                events.Add(new PhoneEvent { Seq = ++eventSeq, Type = type, Title = title, Body = body, Time = DateTime.Now });
+                events.Add(new PhoneEvent { Seq = ++eventSeq, Type = type, Title = title, Body = body, Url = url, Time = DateTime.Now });
                 if (events.Count > 50) events.RemoveAt(0);
                 Monitor.PulseAll(evLock);
             }
@@ -190,7 +191,7 @@ namespace HallowRemote
                     Monitor.Wait(evLock, left);
                 }
                 var list = events.Where(e => e.Seq > since).Skip(Math.Max(0, events.Count(e => e.Seq > since) - 20))
-                    .Select(e => (object)new Dictionary<string, object> { { "seq", e.Seq }, { "type", e.Type }, { "title", e.Title }, { "body", e.Body }, { "time", Family.Time(e.Time) } }).ToList();
+                    .Select(e => { var d = new Dictionary<string, object> { { "seq", e.Seq }, { "type", e.Type }, { "title", e.Title }, { "body", e.Body }, { "time", Family.Time(e.Time) } }; if (e.Url != null) d["url"] = e.Url; return (object)d; }).ToList();
                 return new Dictionary<string, object> { { "ok", true }, { "boot", Boot }, { "seq", eventSeq }, { "events", list } };
             }
         }
