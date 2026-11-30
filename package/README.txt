@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.29
+- Hallow Tasks on the phone (Hallow Remote for Android 1.6, Hallow Tasks 1.7): the app's Tasks page shows what's slowing
+  this PC, closes apps that stopped responding and starts / stops Game boost - always through Hallow Tasks, which still
+  refuses Windows, games and anti-cheat, and the phone always asks first. Switches: Phone app tab > "Tasks from the phone"
+  (on) and "Also close Not responding apps and start / stop Game boost" (off until you turn it on).
+
 WHAT'S NEW IN 1.28
 - Pages between your phone and Hallow Browser (Hallow Remote for Android 1.5, Hallow Browser 1.28): share a page on
   the phone to "Open on PC in Hallow Browser" and it opens in a new tab on this PC; "Send to phone" in Hallow Browser

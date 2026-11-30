@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.28.0.0")]
-[assembly: AssemblyFileVersion("1.28.0.0")]
+[assembly: AssemblyVersion("1.29.0.0")]
+[assembly: AssemblyFileVersion("1.29.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.28";
+        public const string Version = "1.29";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -147,6 +147,7 @@ namespace HallowRemote
             // v1.28: links between the phone and Hallow Browser - a line in the log (never the address), the waiting list, and one notice
             server.LinkNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));
             server.LinksChanged = () => Dispatcher.BeginInvoke(new Action(RefreshLinks));
+            server.TasksNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));   // v1.29: what the phone did through Hallow Tasks (never which app)
             server.LinkWaitingNotice = () => Dispatcher.BeginInvoke(new Action(() => Notify("Hallow Remote", "A link from your phone is waiting - Hallow Browser isn't open. Open Hallow Remote to open it.")));
             // v1.11: drop files on this window to put them on the "Send to phone" list
             AllowDrop = true;
@@ -396,6 +397,11 @@ namespace HallowRemote
             // v1.25: the app's Clips and Home devices tabs
             sw(pa, "Clips on the phone - the app's Clips tab lists your recent Hallow Clips with pictures, plays them, and trims, saves or shares them on the phone", S.AllowAppClips, v => { S.AllowAppClips = v; S.Save(); });
             sw(pa, "Links between the phone and Hallow Browser - share a page on the phone to \"Open on PC in Hallow Browser\", and Send to phone in Hallow Browser shows it on the phone", S.AllowAppLinks, v => { S.AllowAppLinks = v; S.Save(); });   // v1.28
+            // v1.29: Hallow Tasks on the phone - seeing (on), and closing Not responding apps / Game boost (off, and only with seeing on)
+            var tasksAct = new StackPanel { Margin = new Thickness(28, -4, 0, 0), IsEnabled = S.AllowAppTasks };
+            sw(pa, "Tasks from the phone - what's slowing this PC on the app's Tasks page: the top apps, Not responding apps and Game boost, from Hallow Tasks (app names go to the phone only)", S.AllowAppTasks, v => { S.AllowAppTasks = v; S.Save(); tasksAct.IsEnabled = v; });
+            sw(tasksAct, "Also close Not responding apps and start / stop Game boost from it - the phone always asks first, and Hallow Tasks still refuses Windows, games and anti-cheat", S.AllowAppTasksAct, v => { S.AllowAppTasksAct = v; S.Save(); });
+            pa.Children.Add(tasksAct);
             sw(pa, "Cameras on the phone - still pictures from your cameras on the app's Home devices tab", S.AllowAppCameras, v => { S.AllowAppCameras = v; S.Save(); ((UIElement)camBox.Parent).Visibility = v || Snap.On ? Visibility.Visible : Visibility.Collapsed; });
             pa.Children.Add(Muted("Off unless you turn it on: pictures of your home are the most private thing this PC could share. The feeder, fountain, lock state and alerts show on the phone either way (the lock is never unlocked from it).", 11.5));
             camBox = new StackPanel { Visibility = S.AllowAppCameras || Snap.On ? Visibility.Visible : Visibility.Collapsed };

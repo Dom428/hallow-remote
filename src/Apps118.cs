@@ -258,6 +258,8 @@ namespace HallowRemote
                 case "auth:autobackup": return TimeSpan.FromSeconds(30);   // v1.21 (the phone sends at most one a day)
                 case "power": return TimeSpan.FromSeconds(15);   // v1.23: sleep / shut down from the phone app
                 case "link": return TimeSpan.FromSeconds(2);   // v1.28: a link from the phone into Hallow Browser
+                case "tasks:close": return TimeSpan.FromSeconds(2);   // v1.29: Close for a Not responding app (through Hallow Tasks)
+                case "tasks:boost": return TimeSpan.FromSeconds(5);   // v1.29: Game boost start / stop (through Hallow Tasks)
                 case "auth:xfer": return TimeSpan.Zero;   // counted in the 30 a minute only (the id is 128 random bits)
                 default: return TimeSpan.FromMilliseconds(300);
             }

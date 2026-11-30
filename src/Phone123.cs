@@ -122,6 +122,7 @@ namespace HallowRemote
                 NotePhone(headers);
                 int status; var res = PowerRequest(p, out status); json(status, res); return true;
             }
+            if (Tasks129Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.29: Hallow Tasks on the phone
             if (Links128Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.28: a link from the phone into Hallow Browser
             if (Hub126Request(client, st, headers, method, rest)) return true;   // v1.26: the app catalog for Hallow Hub for Android
             if (Phone125Request(client, st, headers, method, rest)) return true;   // v1.25: Clips and Home devices for the app
@@ -133,8 +134,9 @@ namespace HallowRemote
                 json(200, new Dictionary<string, object> { { "ok", true }, { "version", Program.Version }, { "pc", Environment.MachineName }, { "csrf", CsrfToken }, { "https", cert != null },
                     { "allows", new Dictionary<string, object> { { "input", S.AllowInput }, { "clipboard", S.AllowClipboard }, { "peek", S.AllowPeek }, { "upload", S.AllowUpload }, { "maxMB", (int)(UploadMax / 1048576) },
                         { "events", S.AllowAppEvents }, { "sleep", S.AllowAppSleep }, { "shutdown", S.AllowAppShutdown },
-                        { "clips", S.AllowAppClips }, { "cameras", S.AllowAppCameras }, { "links", S.AllowAppLinks } } },   // v1.25; v1.28: links
-                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs)
+                        { "clips", S.AllowAppClips }, { "cameras", S.AllowAppCameras }, { "links", S.AllowAppLinks },   // v1.25; v1.28: links
+                        { "tasks", S.AllowAppTasks }, { "tasksAct", S.AllowAppTasks && S.AllowAppTasksAct } } },   // v1.29: the Tasks page, and closing / Game boost from it
+                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV }, { "tasksV", TasksV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs); v1.29: api/phone/tasks (Tasks129.cs)
                     { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                 return true;
             }
