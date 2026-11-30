@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.25.0.0")]
-[assembly: AssemblyFileVersion("1.25.0.0")]
+[assembly: AssemblyVersion("1.26.0.0")]
+[assembly: AssemblyFileVersion("1.26.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.25";
+        public const string Version = "1.26";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -423,6 +423,24 @@ namespace HallowRemote
             pa.Children.Add(phHead);
             sw(pa, "Photo backup - the Hallow Photos app sends your phone's photos and videos to Hallow Photos on this PC (checked with SHA-256, kept on this PC only)", S.AllowPhotos, v => { S.AllowPhotos = v; S.Save(); });
             photosInfo = Muted("", 11.5); pa.Children.Add(photosInfo); ShowPhotosInfo();
+            // v1.26: Hallow Hub for Android - installs and updates every Hallow phone app from this PC's signed list (android\hub)
+            var hubHead = new DockPanel { Margin = new Thickness(0, 20, 0, 8) };
+            var copyHub = Ghost("Copy Hub link"); copyHub.VerticalAlignment = VerticalAlignment.Center;
+            copyHub.Click += (s, e) => { if (server.Link != null && HubShown() != null) { Clipboard.SetText(server.Link + "hub"); state.Text = "Hallow Hub link copied - open it on your Android phone."; } else state.Text = "This copy of Hallow Remote doesn't carry Hallow Hub for Android yet."; };
+            DockPanel.SetDock(copyHub, Dock.Right); hubHead.Children.Add(copyHub);
+            var hbh = Head("Hallow Hub", 0); hbh.VerticalAlignment = VerticalAlignment.Center; hbh.Margin = new Thickness(0); hubHead.Children.Add(hbh);
+            pa.Children.Add(hubHead);
+            var hubGet = new DockPanel();
+            var hqBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(8), Padding = new Thickness(5), Width = 120, Height = 120, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
+            hubQr = new Image { Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(hubQr, BitmapScalingMode.NearestNeighbor);
+            hqBox.Child = hubQr; DockPanel.SetDock(hqBox, Dock.Left); hubGet.Children.Add(hqBox);
+            var hgi = new StackPanel();
+            hgi.Children.Add(new TextBlock { Text = "All your Hallow phone apps in one place", FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+            hubInfo = Muted("", 12); hgi.Children.Add(hubInfo);
+            hubList = Muted("", 11.5); hubList.Margin = new Thickness(0, 4, 0, 0); hgi.Children.Add(hubList);
+            hubGet.Children.Add(hgi);
+            pa.Children.Add(Card(hubGet));
+            ShowHubLink(server.Link);
             pa.Children.Add(Head("Phones with the app"));
             phonesList = new StackPanel(); pa.Children.Add(phonesList); RefreshPhones();
             pa.Children.Add(Muted("To stop a phone, make a New link on the Phone tab - every phone then scans the new code.", 11.5));
@@ -533,6 +551,27 @@ namespace HallowRemote
             try { appQr.Source = l == null || ver == null ? null : QrImage(l + "app"); } catch { appQr.Source = null; }
             appInfo.Text = ver == null ? "This copy of Hallow Remote doesn't carry the Android app - it comes with the Hallow Remote download (the android folder next to HallowRemote.exe)."
                 : "Scan this with your Android phone's camera to download Hallow Remote " + ver + " for Android, and install it (Android asks once to allow installing from your browser). Later updates come from this PC too.";
+            ShowHubLink(l);
+        }
+        // ---- v1.26: Hallow Hub for Android - the download code (the link + "hub") and what this PC's signed app list holds
+        Image hubQr; TextBlock hubInfo, hubList;
+        static Server.HubCatalog SnapCatalog()   // --snap: a made-up list, never this PC's
+        {
+            var c = new Server.HubCatalog { Generated = new DateTimeOffset(DateTime.Today.AddHours(18).AddMinutes(40)).ToUnixTimeMilliseconds() };
+            foreach (var a in new[] { "com.hallow.hub|Hallow Hub|1.0", "com.hallow.keys|Hallow Keys|1.5", "com.hallow.remote|Hallow Remote|1.1", "com.hallow.photos|Hallow Photos|1.0", "com.hallow.places|Hallow Places|1.0", "com.hallow.financials|Hallow Financials|1.0", "com.hallow.assist|Hallow Assist|1.0" })
+            { var p = a.Split('|'); c.Apps.Add(new Server.HubApp { Package = p[0], Name = p[1], VersionName = p[2] }); }
+            return c;
+        }
+        Server.HubCatalog HubCatalogShown() { return Snap.On ? SnapCatalog() : Server.HubCatalogNow(); }
+        string HubShown() { var c = HubCatalogShown(); var h = c == null ? null : c.Apps.FirstOrDefault(a => a.Package == Server.HubPackage); return h == null ? null : h.VersionName; }
+        void ShowHubLink(string l)
+        {
+            if (hubQr == null) return;
+            var c = HubCatalogShown(); var ver = HubShown();
+            try { hubQr.Source = l == null || ver == null ? null : QrImage(l + "hub"); } catch { hubQr.Source = null; }
+            hubInfo.Text = ver == null ? "Hallow Hub installs and updates all the Hallow phone apps from this PC. This copy of Hallow Remote doesn't carry it yet - it comes with the Hallow Remote download (android\\hub next to HallowRemote.exe)."
+                : "Scan this to get Hallow Hub " + ver + " for Android. It installs and updates all the Hallow phone apps from this PC - each one checked against this PC's signed app list first - and shows how each app is doing. Pair it with the code on the Phone tab.";
+            hubList.Text = c == null ? "No app list on this PC yet." : Server.HubSummary(c);
         }
         void RefreshPhones()
         {

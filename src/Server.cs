@@ -251,7 +251,7 @@ namespace HallowRemote
                 var rest = "/" + string.Join("/", segs.Skip(1));
                 if (rest == "/auth" || rest.StartsWith("/auth/")) { AuthRequest(client, st, headers, parts[0], rest == "/auth" && path.EndsWith("/") ? "/auth/" : rest, target, buf, bodyAt, n); return; }   // v1.19: Hallow Authenticator
                 var q = Query(query);
-                if ((rest.StartsWith("/api/phone/") || rest == "/api/events" || rest == "/api/power" || rest.StartsWith("/api/app/") || rest == "/app") && PhoneRequest(client, st, headers, parts[0], rest, q, buf, bodyAt, n)) return;   // v1.23: Hallow Remote for Android
+                if ((rest.StartsWith("/api/phone/") || rest == "/api/events" || rest == "/api/power" || rest.StartsWith("/api/app/") || rest == "/app" || rest == "/hub" || rest.StartsWith("/hub/")) && PhoneRequest(client, st, headers, parts[0], rest, q, buf, bodyAt, n)) return;   // v1.23: Hallow Remote for Android
                 if ((rest.StartsWith("/api/photos/") || rest == "/photos-app") && PhotosRequest(client, st, headers, parts[0], rest, q, buf, bodyAt, n)) return;   // v1.24: Hallow Photos for Android
                 // v1.11: POST only for a file from the phone (streamed to disk); everything else stays GET
                 if ((parts[0] == "POST") != (rest == "/api/upload" || rest == "/api/keys/change" || rest == "/api/act")) { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes(parts[0] == "POST" ? "Only GET" : "Only POST")); return; }

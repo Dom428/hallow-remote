@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.26
+- Hallow Hub for Android (in the android\hub folder): one app on your phone that installs and updates all the Hallow
+  phone apps from this PC, and shows how each one is doing. Phone app tab > Hallow Hub: scan its code with your Android
+  phone to download Hub, then pair it with the code on the Phone tab. Everything it installs is checked against this
+  PC's signed app list first. The phone page and the other phone apps work exactly as before.
+
 WHAT'S NEW IN 1.25
 - For Hallow Remote for Android 1.1 (in the android folder): a Clips tab (your recent Hallow Clips with pictures -
   watch, trim, save to the phone or share) and a Home devices tab (Hallow Home's feeder, fountain, door lock shown only,

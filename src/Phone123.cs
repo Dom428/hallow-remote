@@ -122,6 +122,7 @@ namespace HallowRemote
                 NotePhone(headers);
                 int status; var res = PowerRequest(p, out status); json(status, res); return true;
             }
+            if (Hub126Request(client, st, headers, method, rest)) return true;   // v1.26: the app catalog for Hallow Hub for Android
             if (Phone125Request(client, st, headers, method, rest)) return true;   // v1.25: Clips and Home devices for the app
             if (method != "GET") { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes("Only GET")); return true; }
             if (rest == "/api/phone/hello")
