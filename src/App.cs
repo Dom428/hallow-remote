@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.29.0.0")]
-[assembly: AssemblyFileVersion("1.29.0.0")]
+[assembly: AssemblyVersion("1.30.0.0")]
+[assembly: AssemblyFileVersion("1.30.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.29";
+        public const string Version = "1.30";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -146,6 +146,7 @@ namespace HallowRemote
             server.PhonesChanged = () => Dispatcher.BeginInvoke(new Action(RefreshPhones));
             // v1.28: links between the phone and Hallow Browser - a line in the log (never the address), the waiting list, and one notice
             server.LinkNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));
+            server.ClockNote = server.LinkNote;   // v1.30: never which alert
             server.LinksChanged = () => Dispatcher.BeginInvoke(new Action(RefreshLinks));
             server.TasksNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));   // v1.29: what the phone did through Hallow Tasks (never which app)
             server.LinkWaitingNotice = () => Dispatcher.BeginInvoke(new Action(() => Notify("Hallow Remote", "A link from your phone is waiting - Hallow Browser isn't open. Open Hallow Remote to open it.")));
@@ -396,6 +397,7 @@ namespace HallowRemote
             sw(pa, "Shut down this PC (with the same 10-second notice)", S.AllowAppShutdown, v => { S.AllowAppShutdown = v; S.Save(); });
             // v1.25: the app's Clips and Home devices tabs
             sw(pa, "Clips on the phone - the app's Clips tab lists your recent Hallow Clips with pictures, plays them, and trims, saves or shares them on the phone", S.AllowAppClips, v => { S.AllowAppClips = v; S.Save(); });
+            sw(pa, "Hallow Clock on the phone - a notice when a timer, alarm or reminder rings in Hallow Clock (its name or the reminder's words go to the phone only)", S.AllowAppClock, v => { S.AllowAppClock = v; S.Save(); });   // v1.30
             sw(pa, "Links between the phone and Hallow Browser - share a page on the phone to \"Open on PC in Hallow Browser\", and Send to phone in Hallow Browser shows it on the phone", S.AllowAppLinks, v => { S.AllowAppLinks = v; S.Save(); });   // v1.28
             // v1.29: Hallow Tasks on the phone - seeing (on), and closing Not responding apps / Game boost (off, and only with seeing on)
             var tasksAct = new StackPanel { Margin = new Thickness(28, -4, 0, 0), IsEnabled = S.AllowAppTasks };
