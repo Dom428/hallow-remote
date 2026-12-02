@@ -7,6 +7,10 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.30.1
+- Questions on the PC (a new phone link, an update) show as Hallow's own card over the window, light or dark, with clear
+  buttons ("Make a new link" / "Keep this link", "Install update" / "Not now") instead of a plain Windows Yes / No box.
+
 WHAT'S NEW IN 1.30
 - Hallow Clock on the phone (Hallow Clock 1.3): when a timer, alarm or reminder rings in Hallow Clock, a notice for the
   Hallow Remote for Android app. Its own switch on the Phone app tab (on), next to Notices on the phone. The words go to

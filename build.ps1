@@ -9,6 +9,9 @@ $refs = "$wpf\PresentationFramework.dll", "$wpf\PresentationCore.dll", "$wpf\Win
 $args = @('/nologo', '/target:winexe', '/optimize+', "/out:$out", "/win32icon:$src\hallow.ico", "/resource:$src\Theme.xaml,HallowRemote.Theme.xaml", "/resource:$src\web\index.html,HallowRemote.index.html", "/resource:$src\web\icon.png,HallowRemote.icon.png", "/resource:$src\web\sw.js,HallowRemote.sw.js", "/resource:$src\web\share.html,HallowRemote.share.html", "/resource:$src\web\argon2id.js,HallowRemote.argon2id.js") +
     (Get-ChildItem "$src\web\auth" -File | Where-Object Name -ne 'VERSION.txt' | ForEach-Object { "/resource:$($_.FullName),HallowRemote.auth.$($_.Name)" }) +   # v1.19: Hallow Authenticator (a copy of its release, see web\auth\VERSION.txt)
     ($refs | ForEach-Object { "/reference:$_" }) + (Get-ChildItem $src -Filter *.cs | ForEach-Object FullName)
+# 1.30.1: questions and messages use Hallow's own dialog (src\Ask.cs) - the build stops if Windows' MessageBox.Show comes back into src
+$mb = Get-ChildItem $src -Filter *.cs | Select-String -SimpleMatch ('MessageBox' + '.Show')
+if ($mb) { throw ("MessageBox.Show is back in src - use Ask.Confirm / Ask.Tell instead:`n" + (($mb | ForEach-Object { '  ' + $_.Filename + ':' + $_.LineNumber }) -join "`n")) }
 & "$fw\csc.exe" @args
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 "Built $out ($([math]::Round((Get-Item $out).Length / 1KB)) KB)"

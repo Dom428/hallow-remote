@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.30.0.0")]
-[assembly: AssemblyFileVersion("1.30.0.0")]
+[assembly: AssemblyVersion("1.30.1.0")]
+[assembly: AssemblyFileVersion("1.30.1.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.30";
+        public const string Version = "1.30.1";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -263,7 +263,7 @@ namespace HallowRemote
             var renew = Ghost("New link"); renew.Margin = new Thickness(0, 0, 0, 6); renew.ToolTip = "Makes a new secret link - the old one stops working (scan the new code)";
             renew.Click += (s, e) =>
             {
-                if (MessageBox.Show(this, "Make a new link? The old one stops working right away, so you'll scan the new code on your phone.", "Hallow Remote", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                if (!Ask.Confirm(this, "Make a new link?", "The old one stops working right away, so you'll scan the new code on your phone.", "Make a new link", "Keep this link", true)) return;
                 S.Code = RemoteSettings.NewCode(); S.Save(); server.Start(); ShowLink(); state.Text = "New link made - the old one no longer works.";
             };
             btns.Children.Add(copy); btns.Children.Add(open); btns.Children.Add(renew);
@@ -791,7 +791,7 @@ namespace HallowRemote
         void InstallUpdate()
         {
             if (pending == null) return;
-            if (MessageBox.Show(this, "Install Hallow Remote v" + Updater.Ver(pending.Version) + " now?\n\nIt downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Update Hallow Remote", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (!Ask.Confirm(this, "Install Hallow Remote v" + Updater.Ver(pending.Version) + " now?", "It downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Install update", "Not now", false)) return;
             updateBtn.IsEnabled = false; updateBtn.Content = "Updating...";
             var r = pending;
             new Thread(() =>
@@ -966,6 +966,23 @@ namespace HallowRemote
             // v1.23: the notice for sleep / shut down from the phone app
             foreach (var what in new[] { "sleep", "shutdown" }) { var t = PowerToast(what, DateTime.Now.AddSeconds(10)); Snap.Save(t, System.IO.Path.Combine(dir, "toast-" + what + ".png"), 360, 0); }
             Snap.Save(CrashWindow(System.IO.Path.Combine(dir, "example.txt")), System.IO.Path.Combine(dir, "crash.png"), 440, 0);
+            // v1.30.1: Hallow's own dialog (no more Windows MessageBox) over the Phone page - the default size and the narrowest
+            foreach (var sz in new[] { new Size(Width, Height), new Size(MinWidth, MinHeight) })
+            {
+                var tail = sz.Width == MinWidth ? "-narrow.png" : ".png";
+                SnapDialog(new Ask("Make a new link?", "The old one stops working right away, so you'll scan the new code on your phone.", "Make a new link", "Keep this link", true), System.IO.Path.Combine(dir, "dialog-newlink" + tail), sz);
+                SnapDialog(new Ask("Install Hallow Remote v1.31 now?", "It downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Install update", "Not now", false), System.IO.Path.Combine(dir, "dialog-update" + tail), sz);
+            }
+        }
+        // v1.30.1: a dialog card on its dimmed backdrop over the page that's open, as it shows over the window
+        void SnapDialog(Ask a, string path, Size size)
+        {
+            var under = Content as UIElement; Content = null;
+            a.MarkSafe(); var card = a.Card; ((Grid)a.Content).Children.Remove(card); a.Close();
+            var g = new Grid(); g.Children.Add(under); g.Children.Add(new Border { Background = Ask.DimBrush() }); g.Children.Add(card);
+            var w = new Window { Content = g, Background = Background, Foreground = Foreground, FontFamily = FontFamily, FontSize = FontSize };
+            Snap.Save(w, path, size.Width, size.Height);
+            g.Children.Clear(); w.Content = null; Content = under;
         }
     }
 }
