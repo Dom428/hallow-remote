@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.31
+- Hallow Messages: your phone's texts, notifications and calls on this PC, in the new Hallow Messages app (with Hallow
+  Remote for Android 1.8). Off until you turn on "Messages" on the Phone app tab here AND "Messages on your PC" in the app.
+  This PC keeps an encrypted copy (the newest 10,000 messages) for your Windows account only; "Forget all messages on this
+  PC" deletes it. Nothing goes to any server, and no message ever goes into a log.
+
 WHAT'S NEW IN 1.30.1
 - Questions on the PC (a new phone link, an update) show as Hallow's own card over the window, light or dark, with clear
   buttons ("Make a new link" / "Keep this link", "Install update" / "Not now") instead of a plain Windows Yes / No box.

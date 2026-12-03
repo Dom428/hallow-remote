@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.30.1.0")]
-[assembly: AssemblyFileVersion("1.30.1.0")]
+[assembly: AssemblyVersion("1.31.0.0")]
+[assembly: AssemblyFileVersion("1.31.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.30.1";
+        public const string Version = "1.31";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -147,6 +147,7 @@ namespace HallowRemote
             // v1.28: links between the phone and Hallow Browser - a line in the log (never the address), the waiting list, and one notice
             server.LinkNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));
             server.ClockNote = server.LinkNote;   // v1.30: never which alert
+            server.MsgForgotten = () => Dispatcher.BeginInvoke(new Action(ShowMsgCount));   // v1.31
             server.LinksChanged = () => Dispatcher.BeginInvoke(new Action(RefreshLinks));
             server.TasksNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));   // v1.29: what the phone did through Hallow Tasks (never which app)
             server.LinkWaitingNotice = () => Dispatcher.BeginInvoke(new Action(() => Notify("Hallow Remote", "A link from your phone is waiting - Hallow Browser isn't open. Open Hallow Remote to open it.")));
@@ -404,6 +405,17 @@ namespace HallowRemote
             sw(pa, "Tasks from the phone - what's slowing this PC on the app's Tasks page: the top apps, Not responding apps and Game boost, from Hallow Tasks (app names go to the phone only)", S.AllowAppTasks, v => { S.AllowAppTasks = v; S.Save(); tasksAct.IsEnabled = v; });
             sw(tasksAct, "Also close Not responding apps and start / stop Game boost from it - the phone always asks first, and Hallow Tasks still refuses Windows, games and anti-cheat", S.AllowAppTasksAct, v => { S.AllowAppTasksAct = v; S.Save(); });
             pa.Children.Add(tasksAct);
+            // v1.31: Hallow Messages - the phone's texts on this PC (off; the phone has its own switch, Settings > Messages on your PC)
+            var msgBox = new StackPanel { Margin = new Thickness(52, -4, 0, 6), Visibility = S.AllowAppMessages || Snap.On ? Visibility.Visible : Visibility.Collapsed };
+            sw(pa, "Messages - your phone's texts, notifications and calls in Hallow Messages on this PC (Messages on your PC must be on in the app too)", S.AllowAppMessages, v => { S.AllowAppMessages = v; S.Save(); msgBox.Visibility = v ? Visibility.Visible : Visibility.Collapsed; ShowMsgCount(); });
+            msgCount = Muted("", 11.5); msgBox.Children.Add(msgCount);
+            var msgForget = Ghost("Forget all messages on this PC"); msgForget.HorizontalAlignment = HorizontalAlignment.Left; msgForget.Margin = new Thickness(-10, 0, 0, 0);
+            msgForget.Click += (s, e) =>
+            {
+                if (!Ask.Confirm(this, "Forget all messages on this PC?", "The encrypted copy of your texts and pictures on this PC is deleted for good - it can't be undone. Your phone keeps all its messages, and Hallow Messages fetches them again while Messages is on.", "Forget them", "Keep them", true)) return;
+                var n = server.MsgForget(); state.Text = n == 1 ? "1 message forgotten on this PC." : n + " messages forgotten on this PC.";
+            };
+            msgBox.Children.Add(msgForget); pa.Children.Add(msgBox); ShowMsgCount();
             sw(pa, "Cameras on the phone - still pictures from your cameras on the app's Home devices tab", S.AllowAppCameras, v => { S.AllowAppCameras = v; S.Save(); ((UIElement)camBox.Parent).Visibility = v || Snap.On ? Visibility.Visible : Visibility.Collapsed; });
             pa.Children.Add(Muted("Off unless you turn it on: pictures of your home are the most private thing this PC could share. The feeder, fountain, lock state and alerts show on the phone either way (the lock is never unlocked from it).", 11.5));
             camBox = new StackPanel { Visibility = S.AllowAppCameras || Snap.On ? Visibility.Visible : Visibility.Collapsed };
@@ -549,6 +561,13 @@ namespace HallowRemote
         }
         // ---- v1.23: the Phone app page - the app's download code (the link + "app": the APK this PC holds), and the phones that use it
         Image appQr; TextBlock appInfo; StackPanel phonesList; TextBlock photosInfo; StackPanel camBox;   // v1.25: the cameras setup
+        TextBlock msgCount;   // v1.31: how many messages this PC keeps (never what they say)
+        void ShowMsgCount()
+        {
+            if (msgCount == null) return;
+            var n = Snap.On ? 2345 : server.MsgCount;
+            msgCount.Text = (n == 0 ? "No messages kept on this PC yet." : n.ToString("N0") + (n == 1 ? " message" : " messages") + " kept on this PC") + " - encrypted for your Windows account, the newest " + Server.MsgCacheMax.ToString("N0") + " at most. Nothing goes to any server.";
+        }
         // v1.24: whether Hallow Photos on this PC takes photos (its receive.json), and the Photos app this PC carries
         void ShowPhotosInfo()
         {
@@ -971,7 +990,8 @@ namespace HallowRemote
             {
                 var tail = sz.Width == MinWidth ? "-narrow.png" : ".png";
                 SnapDialog(new Ask("Make a new link?", "The old one stops working right away, so you'll scan the new code on your phone.", "Make a new link", "Keep this link", true), System.IO.Path.Combine(dir, "dialog-newlink" + tail), sz);
-                SnapDialog(new Ask("Install Hallow Remote v1.31 now?", "It downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Install update", "Not now", false), System.IO.Path.Combine(dir, "dialog-update" + tail), sz);
+                SnapDialog(new Ask("Install Hallow Remote v1.32 now?", "It downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Install update", "Not now", false), System.IO.Path.Combine(dir, "dialog-update" + tail), sz);
+                SnapDialog(new Ask("Forget all messages on this PC?", "The encrypted copy of your texts and pictures on this PC is deleted for good - it can't be undone. Your phone keeps all its messages, and Hallow Messages fetches them again while Messages is on.", "Forget them", "Keep them", true), System.IO.Path.Combine(dir, "dialog-forget-messages" + tail), sz);   // v1.31
             }
         }
         // v1.30.1: a dialog card on its dimmed backdrop over the page that's open, as it shows over the window
