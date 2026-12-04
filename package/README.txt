@@ -7,6 +7,11 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.31.1
+- Group texts in Hallow Messages 1.1: who is in a group and who wrote each text (names from your phone's contacts), and a
+  reply to a group goes to everyone as one group text - with Hallow Remote for Android 1.8.1 on the phone. Older phone
+  apps keep working; a group reply then says to update the phone app.
+
 WHAT'S NEW IN 1.31
 - Hallow Messages: your phone's texts, notifications and calls on this PC, in the new Hallow Messages app (with Hallow
   Remote for Android 1.8). Off until you turn on "Messages" on the Phone app tab here AND "Messages on your PC" in the app.
