@@ -125,6 +125,7 @@ namespace HallowRemote
             if (Msg131Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.31: Hallow Messages
             if (Tasks129Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.29: Hallow Tasks on the phone
             if (Links128Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.28: a link from the phone into Hallow Browser
+            if (Players1312Request(st, headers, method, rest)) return true;   // v1.31.2: player counts for Hallow Hub for Android's widget
             if (Hub126Request(client, st, headers, method, rest)) return true;   // v1.26: the app catalog for Hallow Hub for Android
             if (Phone125Request(client, st, headers, method, rest)) return true;   // v1.25: Clips and Home devices for the app
             if (method != "GET") { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes("Only GET")); return true; }
@@ -139,7 +140,7 @@ namespace HallowRemote
                         { "tasks", S.AllowAppTasks }, { "tasksAct", S.AllowAppTasks && S.AllowAppTasksAct },   // v1.29: the Tasks page, and closing / Game boost from it
                         { "clock", S.AllowAppEvents && S.AllowAppClock },   // v1.30: Hallow Clock's rings as notices
                         { "messages", S.AllowAppMessages } } },   // v1.31: Messages on your PC (Hallow Messages)
-                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV }, { "tasksV", TasksV }, { "clockV", ClockV }, { "msgV", MsgV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs); v1.29: api/phone/tasks (Tasks129.cs)
+                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV }, { "tasksV", TasksV }, { "clockV", ClockV }, { "msgV", MsgV }, { "playersV", PlayersV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs); v1.29: api/phone/tasks (Tasks129.cs)
                     { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                 return true;
             }

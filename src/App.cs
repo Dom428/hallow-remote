@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.31.1.0")]
-[assembly: AssemblyFileVersion("1.31.1.0")]
+[assembly: AssemblyVersion("1.31.2.0")]
+[assembly: AssemblyFileVersion("1.31.2.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.31.1";
+        public const string Version = "1.31.2";
         [STAThread]
         public static void Main(string[] args)
         {

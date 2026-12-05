@@ -7,6 +7,10 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.31.2
+- Player counts for the Hallow Hub widget on your phone (Hallow Hub for Android 1.2): your favourite or most-played game's
+  players over the last 24 hours, from Hallow Hub 2.38.1 on this PC. Only game names and counts go to the phone.
+
 WHAT'S NEW IN 1.31.1
 - Group texts in Hallow Messages 1.1: who is in a group and who wrote each text (names from your phone's contacts), and a
   reply to a group goes to everyone as one group text - with Hallow Remote for Android 1.8.1 on the phone. Older phone
