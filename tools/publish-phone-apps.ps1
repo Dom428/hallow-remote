@@ -26,7 +26,8 @@ $apps = @(
     @{ pkg = 'com.hallow.financials'; repo = 'HallowFinancialsAndroid'; name = 'Hallow Financials' },
     @{ pkg = 'com.hallow.assist'; repo = 'HallowAssistAndroid'; name = 'Hallow Assist' },
     @{ pkg = 'com.hallow.nas'; repo = 'HallowNASAndroid'; name = 'Hallow NAS' },
-    @{ pkg = 'com.hallow.calculator'; repo = 'HallowCalculatorAndroid'; name = 'Hallow Calculator' }
+    @{ pkg = 'com.hallow.calculator'; repo = 'HallowCalculatorAndroid'; name = 'Hallow Calculator' },
+    @{ pkg = 'com.hallow.email'; repo = 'HallowEmailAndroid'; name = 'Hallow Email' }
 )
 # never into an installed Hallow Remote: that copy is updated by its installer, not by hand
 $full = [IO.Path]::GetFullPath($Out)
