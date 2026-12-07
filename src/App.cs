@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.32.0.0")]
-[assembly: AssemblyFileVersion("1.32.0.0")]
+[assembly: AssemblyVersion("1.33.0.0")]
+[assembly: AssemblyFileVersion("1.33.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.32";
+        public const string Version = "1.33";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -416,6 +416,42 @@ namespace HallowRemote
                 var n = server.MsgForget(); state.Text = n == 1 ? "1 message forgotten on this PC." : n + " messages forgotten on this PC.";
             };
             msgBox.Children.Add(msgForget); pa.Children.Add(msgBox); ShowMsgCount();
+            // v1.33: phone backups - Hallow Messages for Android hands its backup to the app, which sends it here (off; Backup133.cs)
+            var bkBox = new StackPanel { Margin = new Thickness(52, -4, 0, 6), Visibility = S.AllowAppBackups || Snap.On ? Visibility.Visible : Visibility.Collapsed };
+            sw(pa, "Phone backups - when Hallow Messages on your phone makes a backup, the app sends it here and this PC keeps it in a folder you pick", S.AllowAppBackups, v => { S.AllowAppBackups = v; S.Save(); bkBox.Visibility = v ? Visibility.Visible : Visibility.Collapsed; ShowBackups(); });
+            bkFolder = new TextBlock { FontSize = 12, Foreground = (Brush)FindResource("Text"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) }; bkBox.Children.Add(bkFolder);
+            var bkRow = new WrapPanel { Margin = new Thickness(-10, 0, 0, 2) };
+            var bkPick = Ghost("Change folder");
+            bkPick.Click += (s, e) =>
+            {
+                using (var d = new WF.FolderBrowserDialog { Description = "Where should backups from your phone go? A OneDrive or NAS folder keeps a copy off this PC.", ShowNewFolderButton = true, SelectedPath = server.BackupFolder })
+                {
+                    if (d.ShowDialog() != WF.DialogResult.OK || string.IsNullOrWhiteSpace(d.SelectedPath)) return;
+                    S.BackupFolder = d.SelectedPath; S.Save(); ShowBackups(); state.Text = "Phone backups go to the new folder from now on - the ones already saved stay where they are.";
+                }
+            };
+            bkRow.Children.Add(bkPick);
+            var bkDefault = Ghost("Use Documents");
+            bkDefault.Click += (s, e) => { S.BackupFolder = ""; S.Save(); ShowBackups(); };
+            bkRow.Children.Add(bkDefault);
+            var bkOpen = Ghost("Open folder");
+            bkOpen.Click += (s, e) => { if (Snap.On) return; try { var f = server.BackupFolder; System.IO.Directory.CreateDirectory(f); System.Diagnostics.Process.Start("explorer.exe", "\"" + f + "\""); } catch { state.Text = "Couldn't open that folder - pick another one."; } };
+            bkRow.Children.Add(bkOpen);
+            bkBox.Children.Add(bkRow);
+            var keepRow = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
+            keepRow.Children.Add(new TextBlock { Text = "Keep the newest", Foreground = (Brush)FindResource("Muted"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            bkKeep = new List<Button>();
+            foreach (var k in Server.KeepChoices)
+            {
+                var kb = new Button { Content = k.ToString(), Tag = k, MinWidth = 40, Margin = new Thickness(0, 0, 6, 0) };
+                kb.Click += (s, e) => { S.BackupKeep = (int)((Button)s).Tag; S.Save(); ShowBackups(); };
+                bkKeep.Add(kb); keepRow.Children.Add(kb);
+            }
+            bkBox.Children.Add(keepRow);
+            bkInfo = Muted("", 11.5); bkBox.Children.Add(bkInfo);
+            bkBox.Children.Add(Muted("Older ones go to the Recycle Bin. Tip: pick a OneDrive or NAS folder so a copy is safe even if this PC isn't. Hallow Remote never opens a backup - it only checks that it arrived whole.", 11.5));
+            pa.Children.Add(bkBox); ShowBackups();
+            server.BackupsChanged = () => Dispatcher.BeginInvoke(new Action(ShowBackups));
             sw(pa, "Cameras on the phone - still pictures from your cameras on the app's Home devices tab", S.AllowAppCameras, v => { S.AllowAppCameras = v; S.Save(); ((UIElement)camBox.Parent).Visibility = v || Snap.On ? Visibility.Visible : Visibility.Collapsed; });
             pa.Children.Add(Muted("Off unless you turn it on: pictures of your home are the most private thing this PC could share. The feeder, fountain, lock state and alerts show on the phone either way (the lock is never unlocked from it).", 11.5));
             camBox = new StackPanel { Visibility = S.AllowAppCameras || Snap.On ? Visibility.Visible : Visibility.Collapsed };
@@ -562,6 +598,24 @@ namespace HallowRemote
         // ---- v1.23: the Phone app page - the app's download code (the link + "app": the APK this PC holds), and the phones that use it
         Image appQr; TextBlock appInfo; StackPanel phonesList; TextBlock photosInfo; StackPanel camBox;   // v1.25: the cameras setup
         TextBlock msgCount;   // v1.31: how many messages this PC keeps (never what they say)
+        TextBlock bkFolder, bkInfo; List<Button> bkKeep;   // v1.33: phone backups
+        void ShowBackups()
+        {
+            if (bkFolder == null) return;
+            var st = Snap.On ? null : server.BackupStatus();
+            var folder = Snap.On ? @"C:\Users\you\Documents\Hallow Messages backups" : (string)st["folder"];
+            var net = !Snap.On && (bool)st["network"];
+            bkFolder.Text = "Saved in " + folder + (net ? " (a network folder: nothing is ever removed from it)" : "");
+            var keep = Snap.On ? 10 : server.BackupKeep;
+            foreach (var b in bkKeep) b.Style = (Style)FindResource((int)b.Tag == keep ? "Accent" : "Ghost");
+            if (Snap.On) { bkInfo.Text = "3 backups kept - the last one arrived today at 2:14 AM (48.2 MB)."; return; }
+            var list = (System.Collections.IList)st["backups"]; var rec = st["receiving"] as Dictionary<string, object>;
+            var last = list.Count > 0 ? (Dictionary<string, object>)list[0] : null;
+            var txt = list.Count == 0 ? "No backups from your phone yet." : (list.Count == 1 ? "1 backup kept" : list.Count + " backups kept");
+            if (last != null) { var at = DateTimeOffset.FromUnixTimeMilliseconds((long)last["date"]).LocalDateTime; txt += " - the last one arrived " + (at.Date == DateTime.Today ? "today" : at.ToString("MMM d")) + " at " + at.ToString("h:mm tt") + " (" + Files.Size((long)last["size"]) + ")."; }
+            if (rec != null) txt += " Receiving one now: " + (Convert.ToInt64(rec["size"]) > 0 ? (int)(100.0 * Convert.ToInt64(rec["got"]) / Convert.ToInt64(rec["size"])) : 0) + "%.";
+            bkInfo.Text = txt;
+        }
         void ShowMsgCount()
         {
             if (msgCount == null) return;
@@ -990,7 +1044,7 @@ namespace HallowRemote
             {
                 var tail = sz.Width == MinWidth ? "-narrow.png" : ".png";
                 SnapDialog(new Ask("Make a new link?", "The old one stops working right away, so you'll scan the new code on your phone.", "Make a new link", "Keep this link", true), System.IO.Path.Combine(dir, "dialog-newlink" + tail), sz);
-                SnapDialog(new Ask("Install Hallow Remote v1.32 now?", "It downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Install update", "Not now", false), System.IO.Path.Combine(dir, "dialog-update" + tail), sz);
+                SnapDialog(new Ask("Install Hallow Remote v1.33 now?", "It downloads from GitHub, checks the file, and reopens by itself. Your phone link and settings stay the same.", "Install update", "Not now", false), System.IO.Path.Combine(dir, "dialog-update" + tail), sz);
                 SnapDialog(new Ask("Forget all messages on this PC?", "The encrypted copy of your texts and pictures on this PC is deleted for good - it can't be undone. Your phone keeps all its messages, and Hallow Messages fetches them again while Messages is on.", "Forget them", "Keep them", true), System.IO.Path.Combine(dir, "dialog-forget-messages" + tail), sz);   // v1.31
             }
         }

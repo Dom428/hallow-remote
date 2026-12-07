@@ -123,6 +123,7 @@ namespace HallowRemote
                 int status; var res = PowerRequest(p, out status); json(status, res); return true;
             }
             if (Msg131Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.31: Hallow Messages
+            if (Backup133Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.33: phone backups (Backup133.cs)
             if (Tasks129Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.29: Hallow Tasks on the phone
             if (Links128Request(client, st, headers, method, rest, q, buf, bodyAt, n)) return true;   // v1.28: a link from the phone into Hallow Browser
             if (Players1312Request(st, headers, method, rest)) return true;   // v1.31.2: player counts for Hallow Hub for Android's widget
@@ -139,8 +140,8 @@ namespace HallowRemote
                         { "clips", S.AllowAppClips }, { "cameras", S.AllowAppCameras }, { "links", S.AllowAppLinks },   // v1.25; v1.28: links
                         { "tasks", S.AllowAppTasks }, { "tasksAct", S.AllowAppTasks && S.AllowAppTasksAct },   // v1.29: the Tasks page, and closing / Game boost from it
                         { "clock", S.AllowAppEvents && S.AllowAppClock },   // v1.30: Hallow Clock's rings as notices
-                        { "messages", S.AllowAppMessages } } },   // v1.31: Messages on your PC (Hallow Messages)
-                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV }, { "tasksV", TasksV }, { "clockV", ClockV }, { "msgV", MsgV }, { "playersV", PlayersV }, { "dialV", DialV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs); v1.29: api/phone/tasks (Tasks129.cs)
+                        { "messages", S.AllowAppMessages }, { "backups", S.AllowAppBackups } } },   // v1.31: Messages on your PC (Hallow Messages); v1.33: phone backups into a folder on this PC
+                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV }, { "tasksV", TasksV }, { "clockV", ClockV }, { "msgV", MsgV }, { "playersV", PlayersV }, { "dialV", DialV }, { "historyV", HistoryV }, { "scheduleV", ScheduleV }, { "backupV", BackupV },   // v1.33: Text133.cs, Backup133.cs   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs); v1.29: api/phone/tasks (Tasks129.cs)
                     { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                 return true;
             }

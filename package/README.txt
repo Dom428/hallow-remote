@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.33
+- For Hallow Messages 1.3 with Hallow Remote for Android 1.10: your whole text history on the PC (Hallow Messages keeps
+  it, encrypted), scheduled texts (your phone sends them at their time - with this PC off too), and phone backups: turn on
+  "Phone backups" on the Phone app tab and backups from Hallow Messages on your phone are saved into a folder you pick
+  (Documents\Hallow Messages backups unless you change it), keeping the newest few. Older phone apps keep working.
+
 WHAT'S NEW IN 1.32
 - Call from your PC: Hallow Messages 1.2 can ask your phone to place a call (with Hallow Remote for Android 1.9 and
   "Let my PC start calls" switched on in the phone app). The call runs on the phone; End call on the PC ends it.
