@@ -66,7 +66,7 @@ namespace HallowRemote
         static readonly Regex MsgMimeRx = new Regex(@"^[a-z]{1,20}/[a-z0-9.+-]{1,60}$");
         static readonly Regex MsgToRx = new Regex(@"^\+?[0-9*#]{2,25}$");
         static readonly string[] MsgStatuses = { "received", "sent", "pending", "failed", "draft", "queued" };
-        static readonly string[] MsgCaps = { "sms", "send", "contacts", "notifications", "calls", "decline", "mmsSend", "sentBox", "groupSend" };   // groupSend: 1.31.1
+        static readonly string[] MsgCaps = { "sms", "send", "contacts", "notifications", "calls", "decline", "mmsSend", "sentBox", "groupSend", "dial", "dialOn", "endCall" };   // groupSend: 1.31.1; dial, dialOn, endCall: 1.32 (Dial132.cs)
 
         // ---- checking what the phone sends, field by field (anything else is left out)
         static string MsgText(object o, int max, bool lines = false)
@@ -233,7 +233,7 @@ namespace HallowRemote
         bool MsgPhoneNear { get { return msgPolling > 0 || (DateTime.UtcNow - msgPollEnd).TotalSeconds < 90; } }
 
         // ---- jobs for the phone
-        class MsgJob { public string Id, Kind, ClientId, ThreadId; public Dictionary<string, object> Body; public DateTime Made, Taken; public bool IsTaken; public long Oldest; }
+        class MsgJob { public string Id, Kind, ClientId, ThreadId, Reason, RequestId; public Dictionary<string, object> Body; public DateTime Made, Taken; public bool IsTaken; public long Oldest; }
         readonly List<MsgJob> msgJobs = new List<MsgJob>();
         MsgJob MsgQueue(string kind, Dictionary<string, object> body, string clientId = null)
         {
@@ -255,6 +255,7 @@ namespace HallowRemote
             if (j.ThreadId != null) d["threadId"] = j.ThreadId;
             if (j.Kind == "fetch-mms") { d["messageId"] = Get(j.Body, "messageId"); d["partId"] = Get(j.Body, "partId"); }
             if (j.Kind == "send" || j.Kind == "send-group") { d["kind"] = "sent"; d["status"] = ok ? "sent" : "failed"; d["messageId"] = messageId; if (threadId != null) d["threadId"] = threadId; }
+            DialDone(j, ok, d);   // 1.32: kind "dial" / "end-call" with the request id and the phone's reason
             MsgEvent("job", d);
         }
         void MsgExpire()   // under msgLock
@@ -262,7 +263,8 @@ namespace HallowRemote
             var now = DateTime.UtcNow;
             foreach (var j in msgJobs.ToList())
             {
-                if (!j.IsTaken && (now - j.Made).TotalMinutes >= 10) MsgDone(j, false, "Your phone didn't pick it up - is Messages on your PC on in Hallow Remote for Android?");
+                if (!j.IsTaken && DialKinds.Contains(j.Kind) && (now - j.Made).TotalSeconds >= DialPickupSeconds) { j.Reason = "not-connected"; MsgDone(j, false, "Your phone didn't pick it up - is it connected?"); }   // 1.32: a call never starts late
+                else if (!j.IsTaken && (now - j.Made).TotalMinutes >= 10) MsgDone(j, false, "Your phone didn't pick it up - is Messages on your PC on in Hallow Remote for Android?");
                 else if (j.IsTaken && (now - j.Taken).TotalMinutes >= 3) MsgDone(j, false, "Your phone didn't answer");
             }
         }
@@ -303,6 +305,7 @@ namespace HallowRemote
                     var oldest = msgItems.Values.Where(m => m.ThreadId == j.ThreadId).Select(m => m.Date).DefaultIfEmpty(long.MaxValue).Min();
                     if (oldest >= j.Oldest) { msgThreadEnd.Add(j.ThreadId); ended = true; }
                 }
+                if (!ok) j.Reason = DialReason(Get(d, "reason"));   // 1.32: why the phone said no to a call
                 MsgDone(j, ok, err, MsgIdOf(Get(d, "messageId")), MsgIdOf(Get(d, "threadId")));
             }
             if (ended) MsgChanged();
@@ -320,6 +323,7 @@ namespace HallowRemote
                 foreach (var m in List(d, "messages").OfType<Dictionary<string, object>>().Take(MsgCacheMax).Select(MsgClean).Where(x => x != null)) { MsgPut(m); touched.Add(m.ThreadId); nm++; }
                 var caps = Get(d, "caps") as Dictionary<string, object>;
                 if (caps != null) msgCaps = MsgCaps.ToDictionary(k => k, k => (object)Flag(caps, k));
+                MsgSimsIn(d);   // 1.32
             }
             MsgChanged();
             MsgEvent("sync", new Dictionary<string, object> { { "threads", nt }, { "messages", nm }, { "threadIds", touched.Take(50).Cast<object>().ToList() }, { "more", Flag(d, "more") } });
@@ -480,8 +484,9 @@ namespace HallowRemote
                     { "notifications", msgNotifs.AsEnumerable().Reverse().Cast<object>().ToList() }, { "call", msgCall },
                     { "threadCount", msgThreads.Count }, { "messageCount", msgItems.Count }, { "unread", msgThreads.Values.Sum(t => t.Unread) }, { "notificationCount", msgNotifs.Count },
                     { "pending", msgJobs.Count }, { "cacheMax", MsgCacheMax }, { "boot", MsgBoot }, { "seq", msgSeq }, { "cursor", MsgBoot + ":" + msgSeq } };
+                DialStatus(o);   // 1.32: dial, dialOn, endCall, sims
                 if (msgCaps != null) o["permissions"] = new Dictionary<string, object> { { "readSms", Flag(msgCaps, "sms") }, { "sendSms", Flag(msgCaps, "send") }, { "contacts", Flag(msgCaps, "contacts") },
-                    { "notifications", Flag(msgCaps, "notifications") }, { "calls", Flag(msgCaps, "calls") }, { "declineCalls", Flag(msgCaps, "decline") }, { "groupSend", Flag(msgCaps, "groupSend") } };
+                    { "notifications", Flag(msgCaps, "notifications") }, { "calls", Flag(msgCaps, "calls") }, { "declineCalls", Flag(msgCaps, "decline") }, { "groupSend", Flag(msgCaps, "groupSend") }, { "dial", Flag(msgCaps, "dial") && Flag(msgCaps, "dialOn") } };
                 return o;
             }
         }
@@ -491,7 +496,7 @@ namespace HallowRemote
             var a = arg.Length == 0 ? new string[0] : arg.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (cmd == "msg-status") return Ok(MsgStatus());
             if (cmd == "msg-forget") return Ok(new Dictionary<string, object> { { "forgotten", MsgForget() } });
-            var known = new[] { "msg-threads", "msg-thread", "msg-search", "msg-send", "msg-reply", "msg-dismiss", "msg-decline-call", "msg-mms", "msg-watch" };
+            var known = new[] { "msg-threads", "msg-thread", "msg-search", "msg-send", "msg-reply", "msg-dismiss", "msg-decline-call", "msg-mms", "msg-watch", "msg-dial", "msg-end-call" };   // msg-dial, msg-end-call: 1.32
             if (!known.Contains(cmd)) return "error unknown command";
             if (!S.AllowAppMessages) return "error Messages are off in Hallow Remote - turn on Messages on its Phone app tab";
             switch (cmd)
@@ -605,6 +610,7 @@ namespace HallowRemote
             // the rest go to the phone
             if (Paused) return "error Hallow Remote is paused";
             if (msgPhone == null) return "error No phone has sent its messages yet - turn on Messages on your PC in Hallow Remote for Android";
+            if (cmd == "msg-dial" || cmd == "msg-end-call") return DialCmd(cmd, a);   // 1.32: Call from PC (Dial132.cs)
             Func<string, string> cap = k => { lock (msgLock) return msgCaps != null && !Flag(msgCaps, k) ? k : null; };
             MsgJob job = null;
             if (cmd == "msg-send")

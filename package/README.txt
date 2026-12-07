@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.32
+- Call from your PC: Hallow Messages 1.2 can ask your phone to place a call (with Hallow Remote for Android 1.9 and
+  "Let my PC start calls" switched on in the phone app). The call runs on the phone; End call on the PC ends it.
+  Older phone apps keep working - Hallow Messages then says to update the phone app. Emergency numbers are never
+  dialled from the PC: call them from the phone itself.
+
 WHAT'S NEW IN 1.31.2
 - Player counts for the Hallow Hub widget on your phone (Hallow Hub for Android 1.2): your favourite or most-played game's
   players over the last 24 hours, from Hallow Hub 2.38.1 on this PC. Only game names and counts go to the phone.

@@ -140,7 +140,7 @@ namespace HallowRemote
                         { "tasks", S.AllowAppTasks }, { "tasksAct", S.AllowAppTasks && S.AllowAppTasksAct },   // v1.29: the Tasks page, and closing / Game boost from it
                         { "clock", S.AllowAppEvents && S.AllowAppClock },   // v1.30: Hallow Clock's rings as notices
                         { "messages", S.AllowAppMessages } } },   // v1.31: Messages on your PC (Hallow Messages)
-                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV }, { "tasksV", TasksV }, { "clockV", ClockV }, { "msgV", MsgV }, { "playersV", PlayersV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs); v1.29: api/phone/tasks (Tasks129.cs)
+                    { "wol", WolCard() }, { "boot", Boot }, { "torrentsV", TorrentsV }, { "linksV", LinksV }, { "tasksV", TasksV }, { "clockV", ClockV }, { "msgV", MsgV }, { "playersV", PlayersV }, { "dialV", DialV },   // v1.27: api/torrent/<id>, do=remove, api/torrentfile (Tor127.cs); v1.28: api/phone/openurl, "link" notices (Links128.cs); v1.29: api/phone/tasks (Tasks129.cs)
                     { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                 return true;
             }
