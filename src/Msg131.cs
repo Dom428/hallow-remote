@@ -66,7 +66,7 @@ namespace HallowRemote
         static readonly Regex MsgMimeRx = new Regex(@"^[a-z]{1,20}/[a-z0-9.+-]{1,60}$");
         static readonly Regex MsgToRx = new Regex(@"^\+?[0-9*#]{2,25}$");
         static readonly string[] MsgStatuses = { "received", "sent", "pending", "failed", "draft", "queued" };
-        static readonly string[] MsgCaps = { "sms", "send", "contacts", "notifications", "calls", "decline", "mmsSend", "sentBox", "groupSend", "dial", "dialOn", "endCall", "history", "schedule", "backup", "answer", "answerSwitch", "answerOn", "callAudio" };   // groupSend: 1.31.1; dial, dialOn, endCall: 1.32 (Dial132.cs); history, schedule, backup: 1.33 (Text133.cs, Backup133.cs)
+        static readonly string[] MsgCaps = { "sms", "send", "contacts", "notifications", "calls", "decline", "mmsSend", "sentBox", "groupSend", "dial", "dialOn", "endCall", "history", "schedule", "backup", "answer", "answerSwitch", "answerOn", "callAudio", "picture", "contactsList" };   // picture, contactsList: 1.36 (Picture136.cs, Contacts136.cs); groupSend: 1.31.1; dial, dialOn, endCall: 1.32 (Dial132.cs); history, schedule, backup: 1.33 (Text133.cs, Backup133.cs)
 
         // ---- checking what the phone sends, field by field (anything else is left out)
         static string MsgText(object o, int max, bool lines = false)
@@ -242,7 +242,7 @@ namespace HallowRemote
                 MsgExpire();
                 if (msgJobs.Count >= 100) return null;
                 var j = new MsgJob { Id = NewToken().Substring(0, 16), Kind = kind, ClientId = clientId, Body = body, Made = DateTime.UtcNow };
-                body["jobId"] = j.Id; body["job"] = kind; if (kind == "send" || kind == "send-group") body["clientId"] = clientId ?? j.Id;
+                body["jobId"] = j.Id; body["job"] = kind; if (kind == "send" || kind == "send-group" || kind == "send-picture") body["clientId"] = clientId ?? j.Id;   // send-picture: 1.36
                 msgJobs.Add(j); Monitor.PulseAll(msgLock);
                 return j;
             }
@@ -251,12 +251,13 @@ namespace HallowRemote
         {
             msgJobs.Remove(j);
             var d = new Dictionary<string, object> { { "jobId", j.Id }, { "job", j.Kind }, { "ok", ok }, { "error", ok ? null : error ?? "Your phone couldn't do that" } };
-            if (j.ClientId != null || j.Kind == "send" || j.Kind == "send-group") d["clientId"] = j.ClientId ?? j.Id;
+            if (j.ClientId != null || j.Kind == "send" || j.Kind == "send-group" || j.Kind == "send-picture") d["clientId"] = j.ClientId ?? j.Id;
             if (j.ThreadId != null) d["threadId"] = j.ThreadId;
             if (j.Kind == "fetch-mms") { d["messageId"] = Get(j.Body, "messageId"); d["partId"] = Get(j.Body, "partId"); }
-            if (j.Kind == "send" || j.Kind == "send-group") { d["kind"] = "sent"; d["status"] = ok ? "sent" : "failed"; d["messageId"] = messageId; if (threadId != null) d["threadId"] = threadId; }
+            if (j.Kind == "send" || j.Kind == "send-group" || j.Kind == "send-picture") { d["kind"] = "sent"; if (j.Kind == "send-picture") d["picture"] = true; d["status"] = ok ? "sent" : "failed"; d["messageId"] = messageId; if (threadId != null) d["threadId"] = threadId; }
             DialDone(j, ok, d);   // 1.32: kind "dial" / "end-call" with the request id and the phone's reason
             AnswerDone(j, ok, d);   // 1.35: kind "answer-call" / "call-audio" with the request id, the route and the phone's reason
+            ContactsDone(j, ok, d);   // 1.36: kind "contacts" with how many the PC holds
             Text133Done(j, ok, error, d);   // 1.33: kind "schedule" / "schedule-cancel"; a history page that won't come
             MsgEvent("job", d);
         }
@@ -283,7 +284,7 @@ namespace HallowRemote
                     {
                         MsgExpire();
                         if (!S.AllowAppMessages || Paused) return new Dictionary<string, object> { { "ok", true }, { "boot", MsgBoot }, { "jobs", new List<object>() } };
-                        var ready = msgJobs.Where(j => !j.IsTaken).Take(20).ToList();
+                        var ready = OutboxReady();   // 1.36: at most three pictures in one answer
                         var left = until - DateTime.UtcNow;
                         if (ready.Count > 0 || left <= TimeSpan.Zero)
                         {
@@ -409,6 +410,7 @@ namespace HallowRemote
                 msgItems.Clear(); msgThreads.Clear(); msgThreadEnd.Clear(); msgNotifs.Clear(); msgCall = null; msgDirty = false;
                 foreach (var j in msgJobs.Where(x => x.Kind == "fetch-thread" || x.Kind == "fetch-mms" || x.Kind == "fetch-history").ToList()) msgJobs.Remove(j);
                 Text133Forget();   // 1.33: history pages, their pictures and the schedule list held in memory
+                ContactsForget();   // 1.36: the contacts held in memory
                 try { if (File.Exists(MsgFile)) File.Delete(MsgFile); } catch { }
                 try { if (Directory.Exists(Path.Combine(MsgDir, "mms"))) Directory.Delete(Path.Combine(MsgDir, "mms"), true); } catch { }
                 try { if (Directory.Exists(MsgTemp)) Directory.Delete(MsgTemp, true); } catch { }
@@ -441,10 +443,10 @@ namespace HallowRemote
             if (method != "POST") { Send(st, 405, "text/plain", Encoding.ASCII.GetBytes("Only GET or POST")); return true; }
             string why; if (!CsrfOk(headers, out why)) { json(403, R(false, why)); return true; }
             var mms = sub.StartsWith("mms/");
-            if (!mms && sub != "sync" && sub != "event" && sub != "result" && sub != "history" && sub != "schedules") { Send(st, 404, "text/plain", Encoding.ASCII.GetBytes("Not found")); return true; }   // history, schedules: 1.33
+            if (!mms && sub != "sync" && sub != "event" && sub != "result" && sub != "history" && sub != "schedules" && sub != "contacts") { Send(st, 404, "text/plain", Encoding.ASCII.GetBytes("Not found")); return true; }   // history, schedules: 1.33; contacts: 1.36
             string ct; headers.TryGetValue("Content-Type", out ct);
             if (!mms && (ct == null || !ct.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))) { json(400, R(false, "Bad request")); return true; }
-            int bc; var body = ReadBody(st, headers, buf, bodyAt, n, mms ? MsgMmsMax : sub == "sync" || sub == "history" || sub == "schedules" ? MsgSyncMax : MsgEventMax, out bc);
+            int bc; var body = ReadBody(st, headers, buf, bodyAt, n, mms ? MsgMmsMax : sub == "sync" || sub == "history" || sub == "schedules" || sub == "contacts" ? MsgSyncMax : MsgEventMax, out bc);
             if (body == null) { json(bc, R(false, bc == 413 ? (mms ? "Too big - a picture is 2 MB at most" : "Too big") : "Bad request")); return true; }
             if (!S.AllowAppMessages) { json(403, off()); return true; }
             if (Paused) { json(403, R(false, "The remote is paused on your PC")); return true; }
@@ -467,6 +469,7 @@ namespace HallowRemote
             if (d == null) { json(400, R(false, "Bad request")); return true; }
             if (sub == "sync") { json(200, MsgSync(d)); return true; }
             if (sub == "result") { var r = MsgResult(d); json(Flag(r, "ok") ? 200 : 404, r); return true; }
+            if (sub == "contacts") { int cs; var cr = ContactsIn(d, out cs); json(cs, cr); return true; }   // 1.36 (Contacts136.cs)
             if (sub == "history" || sub == "schedules") { int hs; var hr = sub == "history" ? HistoryIn(d, out hs) : SchedulesIn(d, out hs); json(hs, hr); return true; }   // 1.33
             int status; var res = MsgEventIn(d, out status); json(status, res); return true;
         }
@@ -496,6 +499,8 @@ namespace HallowRemote
                 DialStatus(o);   // 1.32: dial, dialOn, endCall, sims
                 AnswerStatus(o);   // 1.35: answer, answerOn, answerSwitch, callAudio, pcName
                 Text133Status(o);   // 1.33: history, schedule, historyV, scheduleV, scheduleCount, backupV
+                PictureStatus(o);   // 1.36: pictureV, picture, pictureMax, mmsSend
+                ContactsStatus(o);   // 1.36: contactsV, contactsList, contactsOn, contactCount
                 if (msgCaps != null) o["permissions"] = new Dictionary<string, object> { { "readSms", Flag(msgCaps, "sms") }, { "sendSms", Flag(msgCaps, "send") }, { "contacts", Flag(msgCaps, "contacts") },
                     { "notifications", Flag(msgCaps, "notifications") }, { "calls", Flag(msgCaps, "calls") }, { "declineCalls", Flag(msgCaps, "decline") }, { "groupSend", Flag(msgCaps, "groupSend") }, { "dial", Flag(msgCaps, "dial") && Flag(msgCaps, "dialOn") } };
                 return o;
@@ -508,7 +513,7 @@ namespace HallowRemote
             if (cmd == "msg-status") return Ok(MsgStatus());
             if (cmd == "msg-forget") return Ok(new Dictionary<string, object> { { "forgotten", MsgForget() } });
             if (cmd == "msg-backups") return Ok(BackupStatus());   // 1.33: phone backups (Backup133.cs) - works with Messages off too
-            var known = new[] { "msg-threads", "msg-thread", "msg-search", "msg-send", "msg-reply", "msg-dismiss", "msg-decline-call", "msg-mms", "msg-watch", "msg-dial", "msg-end-call", "msg-history", "msg-schedule", "msg-schedule-cancel", "msg-schedules", "msg-answer-call", "msg-call-audio" };   // msg-dial, msg-end-call: 1.32; msg-history, msg-schedule*: 1.33; msg-answer-call, msg-call-audio: 1.35
+            var known = new[] { "msg-threads", "msg-thread", "msg-search", "msg-send", "msg-reply", "msg-dismiss", "msg-decline-call", "msg-mms", "msg-watch", "msg-dial", "msg-end-call", "msg-history", "msg-schedule", "msg-schedule-cancel", "msg-schedules", "msg-answer-call", "msg-call-audio", "msg-send-picture", "msg-contacts" };   // msg-send-picture, msg-contacts: 1.36; msg-dial, msg-end-call: 1.32; msg-history, msg-schedule*: 1.33; msg-answer-call, msg-call-audio: 1.35
             if (!known.Contains(cmd)) return "error unknown command";
             if (!S.AllowAppMessages) return "error Messages are off in Hallow Remote - turn on Messages on its Phone app tab";
             switch (cmd)
@@ -626,7 +631,9 @@ namespace HallowRemote
             if (cmd == "msg-answer-call" || cmd == "msg-call-audio") return AnswerCmd(cmd, a);   // 1.35: Answer calls on your PC (Answer135.cs)
             if (cmd == "msg-history") return HistoryCmd(a);   // 1.33: full history (Text133.cs)
             if (cmd.StartsWith("msg-schedule")) return ScheduleCmd(cmd, a);   // 1.33: scheduled texts (Text133.cs)
+            if (cmd == "msg-contacts") return ContactsCmd(a);   // 1.36: the phone's contacts for New message (Contacts136.cs)
             Func<string, string> cap = k => { lock (msgLock) return msgCaps != null && !Flag(msgCaps, k) ? k : null; };
+            if (cmd == "msg-send-picture") return PictureCmd(a, cap);   // 1.36: a picture from the PC (Picture136.cs)
             MsgJob job = null;
             if (cmd == "msg-send")
             {

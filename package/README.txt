@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.36
+- For Hallow Messages 1.5 with Hallow Remote for Android 1.14: send a picture from this PC - Hallow Remote passes it to your
+  phone, which sends it as a picture message to one person or a group.
+- Your phone's contacts in Hallow Messages' New message: search them by name or number. They are kept in Hallow Remote's
+  memory only, never saved on this PC. Older phone apps keep working (you type a number as before).
+
 WHAT'S NEW IN 1.35
 - For Hallow Messages 1.4 with Hallow Remote for Android 1.12: answer your phone's calls on this PC. Hallow Messages shows
   Answer on an incoming call; Hallow Remote passes it to your phone, which answers and can send the call's sound to this PC
