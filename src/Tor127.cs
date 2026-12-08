@@ -20,7 +20,7 @@ namespace HallowRemote
 {
     public partial class Server
     {
-        public const int TorrentsV = 2;                       // api/phone/hello's "torrentsV"
+        public const int TorrentsV = 3;                       // api/phone/hello's "torrentsV" (3: v1.34 clean names and posters, Tor134.cs)
         public const int TorrentFileMax = 4 * 1024 * 1024;    // POST api/torrentfile
         public const string TorOld116 = "Update Hallow Torrents to 1.16 or newer for this";
         static readonly Regex TorIdRx = new Regex("^[0-9a-f]{16}$"), IsoRx = new Regex(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$");
@@ -80,6 +80,7 @@ namespace HallowRemote
                 { "paused", Flag(d, "paused") }, { "complete", Flag(d, "complete") }, { "flagged", Flag(d, "flagged") }, { "vpnLocked", Flag(d, "vpnLocked") },
                 { "files", files } };
             if (more > 0) o["moreFiles"] = more;
+            TorParsed(o, d);   // v1.34
             return o;
         }
 

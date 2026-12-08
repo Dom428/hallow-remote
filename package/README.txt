@@ -7,6 +7,11 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.34
+- For Hallow Torrents 1.17 with Hallow Remote for Android 1.11: the Torrents page on your phone shows clean names
+  ("The Gilded Age - S4 E3" instead of the release name), Movie / Show chips, episodes grouped under their show,
+  and small posters from Hallow Torrents' own picture cache. Older Hallow Torrents and phone apps keep working.
+
 WHAT'S NEW IN 1.33
 - For Hallow Messages 1.3 with Hallow Remote for Android 1.10: your whole text history on the PC (Hallow Messages keeps
   it, encrypted), scheduled texts (your phone sends them at their time - with this PC off too), and phone backups: turn on

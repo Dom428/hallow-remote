@@ -118,6 +118,7 @@ namespace HallowRemote
                     { "state", Short(Get(t, "state") as string, 40) }, { "status", OneOf(Get(t, "status"), TorStatus) ?? "queued" }, { "category", Short(Get(t, "category") as string, 40) },
                     { "size", NumOrNull(Get(t, "size"), 0) }, { "eta", NumOrNull(Get(t, "eta"), 0) }, { "seeds", IntOrNull(Get(t, "seeds")) }, { "peers", IntOrNull(Get(t, "peers")) },
                     { "paused", Flag(t, "paused") }, { "complete", Flag(t, "complete") }, { "flagged", Flag(t, "flagged") }, { "vpnLocked", Flag(t, "vpnLocked") } });
+                TorParsed((Dictionary<string, object>)list[list.Count - 1], t);   // v1.34: clean names and posters (Tor134.cs)
                 if (list.Count >= 200) break;
             }
             var st = TorPipe("stats", 3000); Dictionary<string, object> stats = null;

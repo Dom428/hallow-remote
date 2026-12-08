@@ -1035,7 +1035,7 @@ function torRender() {
     l = '<h2>Transfers</h2><div class="card">' + (j.torrents.length ? j.torrents.map(function (t) {
       var pct = Math.floor((t.progress || 0) * 1000) / 10, info = [t.state, pct + '%'];
       if (!t.complete && t.down) info.push('\u2193 ' + fmtS(t.down)); if (t.up) info.push('\u2191 ' + fmtS(t.up)); if (t.eta != null && !t.complete && t.down) info.push(fmtEta(t.eta));
-      return '<div class="tr' + (t.paused ? ' dim' : '') + '" data-id="' + esc(t.id) + '"><div class="tn">' + esc(t.name || 'Torrent') + '</div><div class="tbar"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
+      return '<div class="tr' + (t.paused ? ' dim' : '') + '" data-id="' + esc(t.id) + '"><div class="tn" title="' + esc(t.name || '') + '">' + esc(t.line || t.name || 'Torrent') + '</div><div class="tbar"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
         '<div class="tl"><div class="sub">' + info.map(esc).join(' - ') + (t.category ? ' - ' + esc(t.category) : '') + (t.vpnLocked ? ' - <span class="warn">VPN locked</span>' : '') + (t.flagged ? '<br><span class="warn">Check before opening on the PC</span>' : '') + '</div>' +
         '<button class="btn" onclick="post({app:\'tor\',do:\'' + (t.paused ? 'resume' : 'pause') + '\',id:\'' + esc(t.id) + '\'})">' + (t.paused ? 'Resume' : 'Pause') + '</button></div></div>';
     }).join('') : '<div class="sub">No torrents.</div>') + '</div>';

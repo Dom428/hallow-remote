@@ -273,6 +273,7 @@ namespace HallowRemote
                 else if (rest == "/api/act") ActRequest(client, st, headers, q, buf, bodyAt, n);   // v1.18: the newer apps' actions (CSRF token, same origin, rate limit)
                 else if (rest == "/api/torrents") { client.SendTimeout = 10000; Send(st, 200, "application/json", Encoding.UTF8.GetBytes(TorrentsJson())); }   // v1.18: Hallow Torrents' list (names only on the phone page)
                 else if (rest == "/api/torrentfile") TorrentFileRequest(client, st, headers, q, buf, bodyAt, n);   // v1.27: a .torrent file from the phone (CSRF token, same origin, rate limit)
+                else if (rest.StartsWith("/api/torrent/") && rest.EndsWith("/poster")) { client.SendTimeout = 10000; var img = TorPoster(rest.Substring(13, rest.Length - 13 - 7)); if (img != null) Send(st, 200, "image/jpeg", img, true); else Send(st, 404, "text/plain", Encoding.ASCII.GetBytes("No poster")); }   // v1.34: a torrent's small poster (Tor134.cs)
                 else if (rest.StartsWith("/api/torrent/")) { client.SendTimeout = 10000; Send(st, 200, "application/json", Encoding.UTF8.GetBytes(js.Serialize(TorrentDetail(rest.Substring(13))))); }   // v1.27: one torrent's details (Tor127.cs)
                 else if (rest.StartsWith("/api/get/"))   // v1.11: a file from the PC's "Send to phone" list, by its random id
                 {
