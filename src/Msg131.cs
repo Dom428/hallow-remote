@@ -66,7 +66,7 @@ namespace HallowRemote
         static readonly Regex MsgMimeRx = new Regex(@"^[a-z]{1,20}/[a-z0-9.+-]{1,60}$");
         static readonly Regex MsgToRx = new Regex(@"^\+?[0-9*#]{2,25}$");
         static readonly string[] MsgStatuses = { "received", "sent", "pending", "failed", "draft", "queued" };
-        static readonly string[] MsgCaps = { "sms", "send", "contacts", "notifications", "calls", "decline", "mmsSend", "sentBox", "groupSend", "dial", "dialOn", "endCall", "history", "schedule", "backup" };   // groupSend: 1.31.1; dial, dialOn, endCall: 1.32 (Dial132.cs); history, schedule, backup: 1.33 (Text133.cs, Backup133.cs)
+        static readonly string[] MsgCaps = { "sms", "send", "contacts", "notifications", "calls", "decline", "mmsSend", "sentBox", "groupSend", "dial", "dialOn", "endCall", "history", "schedule", "backup", "answer", "answerSwitch", "answerOn", "callAudio" };   // groupSend: 1.31.1; dial, dialOn, endCall: 1.32 (Dial132.cs); history, schedule, backup: 1.33 (Text133.cs, Backup133.cs)
 
         // ---- checking what the phone sends, field by field (anything else is left out)
         static string MsgText(object o, int max, bool lines = false)
@@ -256,6 +256,7 @@ namespace HallowRemote
             if (j.Kind == "fetch-mms") { d["messageId"] = Get(j.Body, "messageId"); d["partId"] = Get(j.Body, "partId"); }
             if (j.Kind == "send" || j.Kind == "send-group") { d["kind"] = "sent"; d["status"] = ok ? "sent" : "failed"; d["messageId"] = messageId; if (threadId != null) d["threadId"] = threadId; }
             DialDone(j, ok, d);   // 1.32: kind "dial" / "end-call" with the request id and the phone's reason
+            AnswerDone(j, ok, d);   // 1.35: kind "answer-call" / "call-audio" with the request id, the route and the phone's reason
             Text133Done(j, ok, error, d);   // 1.33: kind "schedule" / "schedule-cancel"; a history page that won't come
             MsgEvent("job", d);
         }
@@ -264,6 +265,7 @@ namespace HallowRemote
             var now = DateTime.UtcNow;
             foreach (var j in msgJobs.ToList())
             {
+                if (AnswerExpire(j, now)) continue;   // 1.35: an answer is never late
                 if (!j.IsTaken && DialKinds.Contains(j.Kind) && (now - j.Made).TotalSeconds >= DialPickupSeconds) { j.Reason = "not-connected"; MsgDone(j, false, "Your phone didn't pick it up - is it connected?"); }   // 1.32: a call never starts late
                 else if (!j.IsTaken && (now - j.Made).TotalMinutes >= 10) MsgDone(j, false, "Your phone didn't pick it up - is Messages on your PC on in Hallow Remote for Android?");
                 else if (j.IsTaken && (now - j.Taken).TotalMinutes >= 3) MsgDone(j, false, "Your phone didn't answer");
@@ -307,7 +309,8 @@ namespace HallowRemote
                     if (oldest >= j.Oldest) { msgThreadEnd.Add(j.ThreadId); ended = true; }
                 }
                 if (!ok) j.Reason = DialReason(Get(d, "reason"));   // 1.32: why the phone said no to a call
-                Text133Result(j, d);   // 1.33: a schedule's id, time and alarm kind
+                Text133Result(j, d);
+                AnswerResult(j, d);   // 1.35: where the call's sound went   // 1.33: a schedule's id, time and alarm kind
                 MsgDone(j, ok, err, MsgIdOf(Get(d, "messageId")), MsgIdOf(Get(d, "threadId")));
             }
             if (ended) MsgChanged();
@@ -327,7 +330,7 @@ namespace HallowRemote
                 if (caps != null) msgCaps = MsgCaps.ToDictionary(k => k, k => (object)Flag(caps, k));
                 MsgSimsIn(d);   // 1.32
             }
-            MsgChanged();
+            MsgChanged(); CallsNotify();   // 1.35
             MsgEvent("sync", new Dictionary<string, object> { { "threads", nt }, { "messages", nm }, { "threadIds", touched.Take(50).Cast<object>().ToList() }, { "more", Flag(d, "more") } });
             return new Dictionary<string, object> { { "ok", true }, { "threads", nt }, { "messages", nm }, { "stored", MsgCount } };
         }
@@ -371,8 +374,10 @@ namespace HallowRemote
             {
                 var state = OneOf(Get(d, "state"), "ringing", "offhook", "idle"); if (state == null) { status = 400; return R(false, "Bad request"); }
                 var c = new Dictionary<string, object> { { "state", state }, { "number", MsgText(Get(d, "number"), 64) }, { "name", MsgText(Get(d, "name"), 100) }, { "time", MsgLong(Get(d, "time")) } };
+                AnswerCallIn(d, c);   // 1.35: where the sound is
                 lock (msgLock) msgCall = state == "idle" ? null : c;
                 MsgEvent("call", new Dictionary<string, object> { { "call", c } });
+                CallsNotify();   // 1.35
                 return new Dictionary<string, object> { { "ok", true } };
             }
             if (kind == "forget") { var n = MsgForget(); return new Dictionary<string, object> { { "ok", true }, { "forgotten", n } }; }
@@ -489,6 +494,7 @@ namespace HallowRemote
                     { "threadCount", msgThreads.Count }, { "messageCount", msgItems.Count }, { "unread", msgThreads.Values.Sum(t => t.Unread) }, { "notificationCount", msgNotifs.Count },
                     { "pending", msgJobs.Count }, { "cacheMax", MsgCacheMax }, { "boot", MsgBoot }, { "seq", msgSeq }, { "cursor", MsgBoot + ":" + msgSeq } };
                 DialStatus(o);   // 1.32: dial, dialOn, endCall, sims
+                AnswerStatus(o);   // 1.35: answer, answerOn, answerSwitch, callAudio, pcName
                 Text133Status(o);   // 1.33: history, schedule, historyV, scheduleV, scheduleCount, backupV
                 if (msgCaps != null) o["permissions"] = new Dictionary<string, object> { { "readSms", Flag(msgCaps, "sms") }, { "sendSms", Flag(msgCaps, "send") }, { "contacts", Flag(msgCaps, "contacts") },
                     { "notifications", Flag(msgCaps, "notifications") }, { "calls", Flag(msgCaps, "calls") }, { "declineCalls", Flag(msgCaps, "decline") }, { "groupSend", Flag(msgCaps, "groupSend") }, { "dial", Flag(msgCaps, "dial") && Flag(msgCaps, "dialOn") } };
@@ -502,7 +508,7 @@ namespace HallowRemote
             if (cmd == "msg-status") return Ok(MsgStatus());
             if (cmd == "msg-forget") return Ok(new Dictionary<string, object> { { "forgotten", MsgForget() } });
             if (cmd == "msg-backups") return Ok(BackupStatus());   // 1.33: phone backups (Backup133.cs) - works with Messages off too
-            var known = new[] { "msg-threads", "msg-thread", "msg-search", "msg-send", "msg-reply", "msg-dismiss", "msg-decline-call", "msg-mms", "msg-watch", "msg-dial", "msg-end-call", "msg-history", "msg-schedule", "msg-schedule-cancel", "msg-schedules" };   // msg-dial, msg-end-call: 1.32; msg-history, msg-schedule*: 1.33
+            var known = new[] { "msg-threads", "msg-thread", "msg-search", "msg-send", "msg-reply", "msg-dismiss", "msg-decline-call", "msg-mms", "msg-watch", "msg-dial", "msg-end-call", "msg-history", "msg-schedule", "msg-schedule-cancel", "msg-schedules", "msg-answer-call", "msg-call-audio" };   // msg-dial, msg-end-call: 1.32; msg-history, msg-schedule*: 1.33; msg-answer-call, msg-call-audio: 1.35
             if (!known.Contains(cmd)) return "error unknown command";
             if (!S.AllowAppMessages) return "error Messages are off in Hallow Remote - turn on Messages on its Phone app tab";
             switch (cmd)
@@ -617,6 +623,7 @@ namespace HallowRemote
             if (Paused) return "error Hallow Remote is paused";
             if (msgPhone == null) return "error No phone has sent its messages yet - turn on Messages on your PC in Hallow Remote for Android";
             if (cmd == "msg-dial" || cmd == "msg-end-call") return DialCmd(cmd, a);   // 1.32: Call from PC (Dial132.cs)
+            if (cmd == "msg-answer-call" || cmd == "msg-call-audio") return AnswerCmd(cmd, a);   // 1.35: Answer calls on your PC (Answer135.cs)
             if (cmd == "msg-history") return HistoryCmd(a);   // 1.33: full history (Text133.cs)
             if (cmd.StartsWith("msg-schedule")) return ScheduleCmd(cmd, a);   // 1.33: scheduled texts (Text133.cs)
             Func<string, string> cap = k => { lock (msgLock) return msgCaps != null && !Flag(msgCaps, k) ? k : null; };

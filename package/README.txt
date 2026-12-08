@@ -7,6 +7,11 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.35
+- For Hallow Messages 1.4 with Hallow Remote for Android 1.12: answer your phone's calls on this PC. Hallow Messages shows
+  Answer on an incoming call; Hallow Remote passes it to your phone, which answers and can send the call's sound to this PC
+  over Bluetooth. Nothing is answered unless you press Answer, and the phone keeps ringing too. Older phone apps keep working.
+
 WHAT'S NEW IN 1.34
 - For Hallow Torrents 1.17 with Hallow Remote for Android 1.11: the Torrents page on your phone shows clean names
   ("The Gilded Age - S4 E3" instead of the release name), Movie / Show chips, episodes grouped under their show,

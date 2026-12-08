@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.34.0.0")]
-[assembly: AssemblyFileVersion("1.34.0.0")]
+[assembly: AssemblyVersion("1.35.0.0")]
+[assembly: AssemblyFileVersion("1.35.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.34";
+        public const string Version = "1.35";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -148,6 +148,7 @@ namespace HallowRemote
             server.LinkNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));
             server.ClockNote = server.LinkNote;   // v1.30: never which alert
             server.MsgForgotten = () => Dispatcher.BeginInvoke(new Action(ShowMsgCount));   // v1.31
+            server.CallsChanged = () => Dispatcher.BeginInvoke(new Action(ShowCallsLine));   // v1.35: the small Calls line
             server.LinksChanged = () => Dispatcher.BeginInvoke(new Action(RefreshLinks));
             server.TasksNote = m => Dispatcher.BeginInvoke(new Action(() => log.Text = DateTime.Now.ToString("HH:mm") + "  " + m));   // v1.29: what the phone did through Hallow Tasks (never which app)
             server.LinkWaitingNotice = () => Dispatcher.BeginInvoke(new Action(() => Notify("Hallow Remote", "A link from your phone is waiting - Hallow Browser isn't open. Open Hallow Remote to open it.")));
@@ -409,6 +410,7 @@ namespace HallowRemote
             var msgBox = new StackPanel { Margin = new Thickness(52, -4, 0, 6), Visibility = S.AllowAppMessages || Snap.On ? Visibility.Visible : Visibility.Collapsed };
             sw(pa, "Messages - your phone's texts, notifications and calls in Hallow Messages on this PC (Messages on your PC must be on in the app too)", S.AllowAppMessages, v => { S.AllowAppMessages = v; S.Save(); msgBox.Visibility = v ? Visibility.Visible : Visibility.Collapsed; ShowMsgCount(); });
             msgCount = Muted("", 11.5); msgBox.Children.Add(msgCount);
+            msgCalls = Muted("", 11.5); msgCalls.Margin = new Thickness(0, 2, 0, 0); msgBox.Children.Add(msgCalls); ShowCallsLine();   // v1.35: answering calls on this PC
             var msgForget = Ghost("Forget all messages on this PC"); msgForget.HorizontalAlignment = HorizontalAlignment.Left; msgForget.Margin = new Thickness(-10, 0, 0, 0);
             msgForget.Click += (s, e) =>
             {
@@ -598,6 +600,8 @@ namespace HallowRemote
         // ---- v1.23: the Phone app page - the app's download code (the link + "app": the APK this PC holds), and the phones that use it
         Image appQr; TextBlock appInfo; StackPanel phonesList; TextBlock photosInfo; StackPanel camBox;   // v1.25: the cameras setup
         TextBlock msgCount;   // v1.31: how many messages this PC keeps (never what they say)
+        TextBlock msgCalls;   // v1.35: whether Hallow Messages can answer the phone's calls here (never who calls)
+        void ShowCallsLine() { if (msgCalls != null) msgCalls.Text = Snap.On ? "Calls: Hallow Messages can answer your phone's calls on this PC." : server.CallsLine(); }
         TextBlock bkFolder, bkInfo; List<Button> bkKeep;   // v1.33: phone backups
         void ShowBackups()
         {

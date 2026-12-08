@@ -83,7 +83,7 @@ namespace HallowRemote
         public const int DialV = 1;
         public const int DialPickupSeconds = 30;
         static readonly string[] DialKinds = { "dial", "end-call" };
-        static readonly string[] DialReasons = { "invalid", "emergency", "service-code", "off", "no-permission", "busy", "not-connected", "failed", "no-call", "too-old" };
+        static readonly string[] DialReasons = { "invalid", "emergency", "service-code", "off", "no-permission", "busy", "not-connected", "failed", "no-call", "too-old", "no-bluetooth" };   // no-bluetooth: 1.35 (Answer135.cs)
         List<Dictionary<string, object>> msgSims;   // the phone's SIMs when it has two or more (slot + a short label), else null
         readonly Queue<DateTime> msgDials = new Queue<DateTime>();
 
