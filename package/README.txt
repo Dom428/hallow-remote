@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.37
+- Comes with Hallow Remote for Android 1.16: it opens on your PC's last page at once, long Torrents lists scroll smoothly,
+  and update notes arrive sooner.
+- Comes with the newest versions of the other Hallow phone apps for Hallow Hub on your phone, including Hallow Keys 1.20
+  with Travel Mode, and Hallow Photos 1.5. Nothing else changes on the PC.
+
 WHAT'S NEW IN 1.36
 - For Hallow Messages 1.5 with Hallow Remote for Android 1.14: send a picture from this PC - Hallow Remote passes it to your
   phone, which sends it as a picture message to one person or a group.
