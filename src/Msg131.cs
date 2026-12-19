@@ -48,7 +48,7 @@ using System.Web.Script.Serialization;
 namespace HallowRemote
 {
     public class MsgMember { public string Address, Name; }   // 1.31.1
-    public class MsgThread { public string Id, Name, Snippet; public List<string> Addresses = new List<string>(); public long Date; public int Unread; public List<MsgMember> Members = new List<MsgMember>(); }
+    public class MsgThread { public string Id, Name, Snippet, Device; public List<string> Addresses = new List<string>(); public long Date; public int Unread; public List<MsgMember> Members = new List<MsgMember>(); }
     public class MsgPart { public string PartId, Mime; public long Size; }
     public class MsgItem { public string Id, ThreadId, From, FromName, Body, Type, Status; public long Date; public List<MsgPart> Mms = new List<MsgPart>(); }
 
@@ -87,7 +87,7 @@ namespace HallowRemote
         {
             if (d == null) return null;
             var id = MsgIdOf(Get(d, "id")); if (id == null) return null;
-            var t = new MsgThread { Id = id, Name = MsgText(Get(d, "name"), 100), Snippet = MsgText(Get(d, "snippet"), 200), Date = MsgLong(Get(d, "date")), Unread = (int)Math.Min(100000, MsgLong(Get(d, "unread"))) };
+            var t = new MsgThread { Id = id, Name = MsgText(Get(d, "name"), 100), Snippet = MsgText(Get(d, "snippet"), 200), Date = MsgLong(Get(d, "date")), Unread = (int)Math.Min(100000, MsgLong(Get(d, "unread"))), Device = MsgDevice(Get(d, "device")) };   // Device: 1.38 (Folder138.cs)
             var one = MsgText(Get(d, "address"), 64); if (one != null) t.Addresses.Add(one);
             foreach (var a in List(d, "addresses")) { var x = MsgText(a as string, 64); if (x != null && !t.Addresses.Contains(x) && t.Addresses.Count < 20) t.Addresses.Add(x); }
             foreach (var p in List(d, "members").OfType<Dictionary<string, object>>().Take(40))   // 1.31.1: who is in it (a group's names)
@@ -116,6 +116,7 @@ namespace HallowRemote
         {
             var d = new Dictionary<string, object> { { "id", t.Id }, { "address", t.Addresses.FirstOrDefault() }, { "addresses", t.Addresses.ToList() }, { "name", t.Name }, { "snippet", t.Snippet }, { "date", t.Date }, { "unread", t.Unread } };
             if (t.Members.Count > 0) d["members"] = t.Members.Select(m => (object)new Dictionary<string, object> { { "address", m.Address }, { "name", m.Name } }).ToList();   // 1.31.1
+            if (t.Device != null) d["device"] = t.Device;   // 1.38: iphone / android (Folder138.cs)
             return d;
         }
         Dictionary<string, object> MsgJson(MsgItem m)
@@ -198,6 +199,7 @@ namespace HallowRemote
                 if (t.Addresses.Count > 0) old.Addresses = t.Addresses;
                 if (t.Members.Count > 0) old.Members = t.Members;
                 if (t.Name != null) old.Name = t.Name;
+                old.Device = t.Device;   // 1.38: the newest copy wins (absent = unknown)
                 if (t.Snippet != null && t.Date >= old.Date) old.Snippet = t.Snippet;
                 if (t.Date >= old.Date) { old.Date = t.Date; old.Unread = t.Unread; }
             }
@@ -321,17 +323,20 @@ namespace HallowRemote
         // ---- from the phone
         Dictionary<string, object> MsgSync(Dictionary<string, object> d)
         {
-            int nt = 0, nm = 0; var touched = new HashSet<string>();
+            int nt = 0, nm = 0; var touched = new HashSet<string>(); List<string> gone;
             lock (msgLock)
             {
                 MsgLoad();
-                foreach (var t in List(d, "threads").OfType<Dictionary<string, object>>().Take(MsgThreadsMax).Select(MsgCleanThread).Where(x => x != null)) { MsgPut(t); nt++; }
+                var listed = new HashSet<string>();
+                foreach (var t in List(d, "threads").OfType<Dictionary<string, object>>().Take(MsgThreadsMax).Select(MsgCleanThread).Where(x => x != null)) { MsgPut(t); listed.Add(t.Id); nt++; }
+                gone = MsgDropUnlisted(d, listed);   // 1.38: what the phone no longer lists (Folder138.cs)
                 foreach (var m in List(d, "messages").OfType<Dictionary<string, object>>().Take(MsgCacheMax).Select(MsgClean).Where(x => x != null)) { MsgPut(m); touched.Add(m.ThreadId); nm++; }
                 var caps = Get(d, "caps") as Dictionary<string, object>;
                 if (caps != null) msgCaps = MsgCaps.ToDictionary(k => k, k => (object)Flag(caps, k));
                 MsgSimsIn(d);   // 1.32
             }
             MsgChanged(); CallsNotify();   // 1.35
+            MsgTellDropped(gone);   // 1.38
             MsgEvent("sync", new Dictionary<string, object> { { "threads", nt }, { "messages", nm }, { "threadIds", touched.Take(50).Cast<object>().ToList() }, { "more", Flag(d, "more") } });
             return new Dictionary<string, object> { { "ok", true }, { "threads", nt }, { "messages", nm }, { "stored", MsgCount } };
         }
@@ -501,6 +506,7 @@ namespace HallowRemote
                 Text133Status(o);   // 1.33: history, schedule, historyV, scheduleV, scheduleCount, backupV
                 PictureStatus(o);   // 1.36: pictureV, picture, pictureMax, mmsSend
                 ContactsStatus(o);   // 1.36: contactsV, contactsList, contactsOn, contactCount
+                o["folderV"] = FolderV;   // 1.38: device on conversations, threads-removed in msg-watch (Folder138.cs)
                 if (msgCaps != null) o["permissions"] = new Dictionary<string, object> { { "readSms", Flag(msgCaps, "sms") }, { "sendSms", Flag(msgCaps, "send") }, { "contacts", Flag(msgCaps, "contacts") },
                     { "notifications", Flag(msgCaps, "notifications") }, { "calls", Flag(msgCaps, "calls") }, { "declineCalls", Flag(msgCaps, "decline") }, { "groupSend", Flag(msgCaps, "groupSend") }, { "dial", Flag(msgCaps, "dial") && Flag(msgCaps, "dialOn") } };
                 return o;

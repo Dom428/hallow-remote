@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.38
+- For Hallow Messages 1.6 with Hallow Remote for Android 1.17 (and Hallow Messages for Android 1.12 on your phone): conversations
+  in Spam & blocked on your phone stay off this PC - ones this PC already had are removed - and Hallow Messages shows whether
+  someone is on iPhone or Android, when your phone knows.
+- Comes with Hallow Remote for Android 1.17. Older phone apps keep working as before.
+
 WHAT'S NEW IN 1.37
 - Comes with Hallow Remote for Android 1.16: it opens on your PC's last page at once, long Torrents lists scroll smoothly,
   and update notes arrive sooner.
