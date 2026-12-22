@@ -215,3 +215,38 @@ export class Locker {
   tick() { if (this.armed && this.now() - this.last >= this.minutes * 60000) { this.armed = false; this.onLock('idle'); return true; } return false; }
   visibility(state) { if (this.armed && state === 'hidden' && this.hidden) { this.armed = false; this.onLock('hidden'); return true; } return false; }
 }
+
+// ---- 1.2: your accounts in your own order.
+// The order is simply the order of vault.data.entries, so it is kept in the encrypted vault and travels as it is in backups, automatic
+// backups and exports. Each account also carries pos (0, 1, 2 ...) so a restore can tell a 1.2 backup (keep its order) from an older
+// one (put in the order 1.1 showed: pinned first, then A-Z). Pinned accounts always stay above the others.
+export const byName = (a, b) => (a.issuer || a.label || '').localeCompare(b.issuer || b.label || '', undefined, { sensitivity: 'base' }) || (a.label || '').localeCompare(b.label || '');
+// the order 1.1 showed (and the order a backup from before 1.2 is restored in)
+export function legacySorted(entries) { return entries.slice().sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || byName(a, b)); }
+export function renumber(entries) { entries.forEach((e, i) => { e.pos = i; }); return entries; }
+// what the list shows: pinned first, each group in your order
+export function shown(entries) { return entries.filter(e => e.fav).concat(entries.filter(e => !e.fav)); }
+const put = (entries, list) => { entries.splice(0, entries.length, ...list); renumber(entries); };
+const hasPos = list => list.length > 0 && list.every(e => Number.isInteger(e.pos));
+// a list of accounts from a backup, in the order they should be added
+export function restoreOrder(list) { return hasPos(list) ? list.slice().sort((a, b) => a.pos - b.pos) : legacySorted(list); }
+// once per vault: a 1.1 vault gets the order it showed, so nothing jumps; returns true when it changed something (save it)
+export function ensureOrder(data) {
+  if (data.order === 1) return false;
+  put(data.entries, shown(restoreOrder(data.entries)));
+  data.order = 1; return true;
+}
+// the range an account can move in (pinned ones among the pinned, the others among the others), as indexes of shown()
+function span(list, e) { const pins = list.filter(x => x.fav).length; return e.fav ? [0, pins - 1] : [pins, list.length - 1]; }
+// move an account to place `to` of shown() (kept inside its group); returns its new place, or -1 if nothing changed
+export function moveTo(entries, id, to) {
+  const list = shown(entries), i = list.findIndex(e => e.id === id); if (i < 0) return -1;
+  const [lo, hi] = span(list, list[i]), j = Math.max(lo, Math.min(hi, to));
+  if (j === i) { put(entries, list); return -1; }
+  const [e] = list.splice(i, 1); list.splice(j, 0, e); put(entries, list); return j;
+}
+export function moveBy(entries, id, delta) { const i = shown(entries).findIndex(e => e.id === id); return i < 0 ? -1 : moveTo(entries, id, i + delta); }
+// can it move up / down? (for the arrow buttons)
+export function canMove(entries, id) { const list = shown(entries), i = list.findIndex(e => e.id === id); if (i < 0) return { up: false, down: false }; const [lo, hi] = span(list, list[i]); return { up: i > lo, down: i < hi, index: i, count: list.length }; }
+// "Sort A-Z" in reorder mode (pinned still first)
+export function sortByName(entries) { put(entries, shown(entries.slice().sort(byName))); }

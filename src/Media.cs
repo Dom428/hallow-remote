@@ -37,7 +37,7 @@ namespace HallowRemote
             int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid ctx);
             int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
         }
-        static bool Test { get { return Input.Test; } }
+        static bool Test { get { return Input.Test || Snap.On; } }
         static int testVol = 50; static bool testMute;
 
         static IAudioEndpointVolume Endpoint()
@@ -80,6 +80,8 @@ namespace HallowRemote
         }
         public static System.Collections.Generic.Dictionary<string, object> NowPlaying()
         {
+            // v1.40: tests and --snap never read the PC's real media sessions - a made-up track instead
+            if (Test) return new System.Collections.Generic.Dictionary<string, object> { { "title", "Made-up Song" }, { "artist", "Test Artist" }, { "app", "Test Player" }, { "playing", true } };
             try
             {
                 if (manager == null) { if ((DateTime.UtcNow - managerTried).TotalSeconds < 30) return null; managerTried = DateTime.UtcNow; manager = Wait(GlobalSystemMediaTransportControlsSessionManager.RequestAsync(), 2000); }

@@ -135,3 +135,32 @@ export function parseOtpauthList(text) {
   for (const l of found) { const r = parseOtpauth(l); if (r.entry) out.push(r.entry); else errors.push(r.error); }
   return { entries: out, errors };
 }
+
+// ---- 1.2: "Code copied": after you copy a code, how many seconds it still works, and the next code when it's
+// nearly over (so you don't paste one that changes on the way). Time-based codes only (TOTP and Steam Guard); HOTP codes don't expire.
+export const NEXT_AT = 5;          // offer the next code when the copied one has this many seconds or fewer left
+export const LINGER = 4;           // after the copied code changes, keep the bar this long (with "Copy the new code")
+// what was copied: the account and the time step of the code (codes change when floor(now / period) does)
+export function startCopied(e, now, next) {
+  if (!e || e.type === 'hotp') return null;
+  const period = e.period || 30, step = Math.floor(now / period) + (next ? 1 : 0);
+  return { id: e.id, period, step };
+}
+// the bar's state at `now` (seconds, may have a fraction)
+export function copiedState(c, now) {
+  const end = (c.step + 1) * c.period, left = end - now, cur = Math.floor(now / c.period);
+  const expired = left <= 0;
+  return {
+    left: expired ? 0 : Math.ceil(left),                        // whole seconds until the copied code stops working
+    startsIn: left > c.period ? Math.ceil(left - c.period) : 0,  // a copied next code: seconds until it's the one the site wants
+    frac: expired ? 0 : Math.min(1, left / c.period),           // share of its own period left (the progress bar)
+    expired, gone: left <= -LINGER,                             // gone: take the bar away
+    offerNext: !expired && left <= NEXT_AT && c.step === cur,   // the copied code is the current one and nearly over
+  };
+}
+// the words the bar shows
+export function copiedText(name, st) {
+  if (st.expired) return 'That ' + name + ' code has just changed.';
+  if (st.startsIn > 0) return 'Next ' + name + ' code copied - it works in ' + st.startsIn + ' s';
+  return 'Copied ' + name + ' code - changes in ' + st.left + ' s';
+}

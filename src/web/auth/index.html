@@ -25,7 +25,7 @@
     </header>
     <div id="installbar"></div>
     <div id="backupbar"></div>
-    <input id="search" class="in search" type="search" placeholder="Search" autocomplete="off" aria-label="Search accounts">
+    <div class="searchrow"><input id="search" class="in search" type="search" placeholder="Search" autocomplete="off" aria-label="Search accounts"><button id="b_order" class="btn ghost hidden" aria-label="Reorder accounts">Reorder</button></div>
     <div id="list" class="list"></div>
   </section>
   <section id="v_sheet" class="view hidden">
@@ -33,5 +33,7 @@
     <div id="sheet"></div>
   </section>
 </div>
+<div id="copybar" class="hidden"><div class="cbrow"><span id="cb_text"></span><button id="cb_next" class="btn go hidden"></button><button id="cb_close" class="cbx" aria-label="Close">&#215;</button></div><div class="cbtrack" aria-hidden="true"><div id="cb_fill"></div></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="srlive" class="sr" role="status" aria-live="polite"></div>
 </body></html>

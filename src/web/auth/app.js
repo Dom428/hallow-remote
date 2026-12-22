@@ -1,13 +1,13 @@
 // Hallow Authenticator - the phone app. Your 2FA codes live on this phone only (encrypted in IndexedDB); Hallow Remote just delivers the
 // page and, when you ask, keeps encrypted backups it can't read. Nothing secret goes to the PC unless you turn on the PC mirror.
-import { codeFor, nowSeconds, normalize, parseOtpauth, toOtpauth, clearKeyCache, b64ToBytes, bytesToB64, base32Encode } from './otp.js';
-import { Vault, idbStorage, Locker, WrongPasscode, readAnyBackup, backupKind, waitAfterFails, rand, backupKeyFrom, makeBackupWithKey, markBackedUp, backupStatus, autoBackupDue, STALE_DAYS } from './vault.js';
+import { codeFor, nowSeconds, normalize, parseOtpauth, toOtpauth, clearKeyCache, b64ToBytes, bytesToB64, base32Encode, startCopied, copiedState, copiedText } from './otp.js';
+import { Vault, idbStorage, Locker, WrongPasscode, readAnyBackup, backupKind, waitAfterFails, rand, backupKeyFrom, makeBackupWithKey, markBackedUp, backupStatus, autoBackupDue, STALE_DAYS, shown, ensureOrder, renumber, restoreOrder, moveBy, moveTo, canMove, sortByName } from './vault.js';
 import { otpauthList, aegisExport, googleMigration, googleCan } from './exporters.js';
 import { qrSvg } from './qrcode.js';
 import { decodeImage } from './qr.js';
 import { parseAny, transferIds, openTransfer, normalizeCode, mirrorKeyFrom, sealMirror } from './importers.js';
 
-export const VERSION = '1.1';
+export const VERSION = '1.2';
 const $ = id => document.getElementById(id);
 const vault = new Vault(idbStorage());
 let csrf = null, online = false, hello = null, installEvt = null, cfg = {}, storageState = { supported: false, persisted: false, asked: 0 };
@@ -30,7 +30,7 @@ const svgNS = 'http://www.w3.org/2000/svg';
 function svg(tag, attrs) { const e = document.createElementNS(svgNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
 let toastT = 0;
 function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2600); }
-function show(view) { for (const v of ['v_lock', 'v_main', 'v_sheet']) $(v).classList.toggle('hidden', v !== view); window.scrollTo(0, 0); }
+function show(view) { for (const v of ['v_lock', 'v_main', 'v_sheet']) $(v).classList.toggle('hidden', v !== view); window.scrollTo(0, 0); if (typeof copyBar === 'function' && $('copybar')) copyBar(); }
 
 // ---- accent (the Hallow accent from the PC, kept on the phone for offline use) - never anything secret in localStorage
 function lum(hx) { const v = [1, 3, 5].map(i => { const c = parseInt(hx.substr(i, 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
@@ -105,6 +105,7 @@ function setupScreen(b) {
 }
 async function unlocked() {
   const s = cfg = await vault.settings(); locker.set(s.lockMinutes, s.lockHidden); locker.arm();
+  if (ensureOrder(vault.data)) { try { await vault.save(); } catch (x) { } }   // 1.2: a 1.1 vault keeps the order it showed
   if (!storageState.persisted) askPersist();
   show('v_main'); renderList(); renderInstall();
   setTimeout(() => maybeAutoBackup(false), 1500);
@@ -120,7 +121,7 @@ async function askPersist() {
   } catch (x) { }
   return storageState;
 }
-function lockNow(msg) { vault.lock(); clearKeyCache(); locker.disarm(); $('list').textContent = ''; $('sheet').textContent = ''; stopCamera(); showLock(msg || null); }
+function lockNow(msg) { copied = null; copyBar(); setOrdering(false, true); vault.lock(); clearKeyCache(); locker.disarm(); $('list').textContent = ''; $('sheet').textContent = ''; stopCamera(); showLock(msg || null); }
 
 // ---- fingerprint / face: a passkey on this phone with the PRF extension (Android Chrome, iPhone iOS 18+). The passcode always works too.
 async function prfSupported() {
@@ -155,10 +156,10 @@ async function enrollBio() {
 let ticker = 0, filter = '';
 const codeCache = new Map();
 function tileColor(s) { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return 'hsl(' + (x % 360) + ',52%,38%)'; }
+// 1.2: your own order (pinned first) - see Reorder
 function sorted() {
   const f = filter.toLowerCase();
-  return vault.data.entries.filter(e => !f || (e.issuer + ' ' + e.label).toLowerCase().includes(f))
-    .sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (a.issuer || a.label).localeCompare(b.issuer || b.label, undefined, { sensitivity: 'base' }) || a.label.localeCompare(b.label));
+  return shown(vault.data.entries).filter(e => !f || (e.issuer + ' ' + e.label).toLowerCase().includes(f));
 }
 const spaced = c => (c.length === 6 ? c.slice(0, 3) + ' ' + c.slice(3) : c.length === 8 ? c.slice(0, 4) + ' ' + c.slice(4) : c);
 // 1.1: "Hide codes until tapped" - a tap shows the code for 20 s (and copies it)
@@ -177,6 +178,8 @@ function renderList() {
   const list = $('list'); list.textContent = '';
   renderBackupBar();
   if (!vault.unlocked) return;
+  $('b_order').classList.toggle('hidden', ordering || vault.data.entries.length < 2);
+  if (ordering) return renderOrder(list);
   const items = sorted();
   if (!vault.data.entries.length) list.append(h('div', { cls: 'card empty' }, h('p', { text: 'No accounts yet.' }), h('button', { cls: 'btn go', text: 'Add an account', onclick: addSheet }), h('p', { cls: 'sub small', text: 'Moving from Microsoft Authenticator? ' }, h('button', { cls: 'btn', text: 'How to move', onclick: msGuide }))));
   for (const e of items) {
@@ -220,10 +223,110 @@ async function tick(force) {
 }
 async function copyCode(e, c) {
   if (!c) { if (e.type === 'hotp') hotpNext(e); return; }
-  try { await navigator.clipboard.writeText(c); toast('Copied ' + (e.issuer || e.label) + ' code'); } catch (x) { toast('Couldn\'t copy - the code is ' + spaced(c)); }
+  const now = Date.now() / 1000, cp = startCopied(e, now);
+  if (cp) c = (await codeFor(e, Math.floor(now))) || c;   // the code of this very second (the list may be a moment behind)
+  try { await navigator.clipboard.writeText(c); } catch (x) { toast('Couldn\'t copy - the code is ' + spaced(c)); return; }
+  if (!cp) { toast('Copied ' + (e.issuer || e.label) + ' code'); return; }
+  copied = cp; copyBar(); say('Copied ' + (e.issuer || e.label) + ' code. It changes in ' + copiedState(cp, Date.now() / 1000).left + ' seconds.');
+}
+
+// ---- 1.2: "Code copied" - a bar at the bottom with the seconds the copied code still works; under 5 s it offers the next code
+let copied = null;
+function copyBar() {
+  const b = $('copybar'), on = !!(copied && vault.unlocked && !$('v_main').classList.contains('hidden'));
+  const e = on ? vault.data.entries.find(x => x.id === copied.id) : null, st = e ? copiedState(copied, Date.now() / 1000) : null;
+  if (!e || st.gone) { if (on) copied = null; b.classList.add('hidden'); document.body.classList.remove('hascopy'); return; }
+  b.classList.remove('hidden'); document.body.classList.add('hascopy');
+  const name = e.issuer || e.label;
+  $('cb_text').textContent = copiedText(name, st);
+  $('cb_fill').style.width = (st.frac * 100).toFixed(1) + '%';
+  b.classList.toggle('soon', st.offerNext); b.classList.toggle('expired', st.expired);
+  const nb = $('cb_next'), want = st.offerNext || st.expired;
+  nb.classList.toggle('hidden', !want);
+  if (want) {
+    const key = copied.step + (st.expired ? 'n' : 'x');
+    if (nb.dataset.key !== key) {
+      nb.dataset.key = key; nb.textContent = st.expired ? 'Copy the new code' : 'Copy next';
+      if (st.offerNext && !isHidden(e)) codeFor(e, (copied.step + 1) * copied.period).then(c => { if (c && nb.dataset.key === key) nb.textContent = 'Copy next: ' + spaced(c); });
+      if (st.offerNext) say(name + ': ' + st.left + ' seconds left. The next code can be copied now.');
+    }
+  } else nb.dataset.key = '';
+}
+async function copyNext() {
+  const e = copied && vault.data.entries.find(x => x.id === copied.id); if (!e) return;
+  const now = Date.now() / 1000, st = copiedState(copied, now), cp = startCopied(e, now, !st.expired);
+  const c = await codeFor(e, cp.step * cp.period); if (!c) return;
+  try { await navigator.clipboard.writeText(c); } catch (x) { toast('Couldn\'t copy - the code is ' + spaced(c)); return; }
+  copied = cp; copyBar(); const s2 = copiedState(cp, Date.now() / 1000);
+  say(s2.startsIn > 0 ? 'Next code copied. It works in ' + s2.startsIn + ' seconds.' : 'New code copied.');
+}
+// screen readers hear these (the bar's own countdown isn't read out every second)
+function say(msg) { const l = $('srlive'); l.textContent = ''; setTimeout(() => { l.textContent = msg; }, 50); }
+
+// ---- 1.2: Reorder - drag the handle, or the up / down buttons (keyboard and screen readers). Pinned accounts stay at the top.
+let ordering = false;
+function setOrdering(on, quiet) {
+  if (ordering === on) return; ordering = on;
+  $('v_main').classList.toggle('ordering', on);
+  if (on) { filter = ''; $('search').value = ''; }
+  if (quiet) return;
+  renderList();
+  if (on) { const f = $('o_done'); if (f) f.focus(); say('Reorder accounts. Use the move up and move down buttons, or drag the handles.'); }
+  else { const b = $('b_order'); if (b) b.focus(); say('Order saved.'); }
+}
+function renderOrder(list) {
+  const items = shown(vault.data.entries);
+  list.append(h('div', { cls: 'orderhead', id: 'orderhead' },
+    h('p', { cls: 'sub small', text: 'Drag ⠿ or use the arrows to put your accounts in the order you like. Pinned ones stay at the top.' }),
+    h('div', { cls: 'row' }, h('button', { cls: 'btn ghost', id: 'o_az', text: 'Sort A-Z', onclick: async () => { sortByName(vault.data.entries); await vault.save(); renderList(); say('Sorted A to Z.'); } }),
+      h('button', { cls: 'btn go', id: 'o_done', text: 'Done', onclick: () => setOrdering(false) }))));
+  for (const e of items) {
+    const name = e.issuer || e.label, cm = canMove(vault.data.entries, e.id);
+    const handle = h('span', { cls: 'handle', 'aria-hidden': 'true', title: 'Drag to move', text: '⠿' });
+    const row = h('div', { cls: 'orow' + (e.fav ? ' pinned' : ''), 'data-id': e.id, 'data-group': e.fav ? 'p' : 'n' }, handle,
+      h('div', { cls: 'tile', text: (name[0] || '?').toUpperCase() }),
+      h('div', { cls: 'mid' }, h('div', { cls: 'nm', text: name }), h('div', { cls: 'lb', text: (e.fav ? 'Pinned' + (e.issuer && e.label ? ' - ' : '') : '') + (e.issuer ? e.label : '') })),
+      h('button', { cls: 'ob', 'data-dir': 'up', 'aria-label': 'Move ' + name + ' up', text: '↑', disabled: !cm.up, onclick: () => stepOrder(e, -1, 'up') }),
+      h('button', { cls: 'ob', 'data-dir': 'down', 'aria-label': 'Move ' + name + ' down', text: '↓', disabled: !cm.down, onclick: () => stepOrder(e, 1, 'down') }));
+    row.querySelector('.tile').style.background = tileColor(name);
+    handle.addEventListener('pointerdown', ev => dragStart(ev, row, e));
+    list.append(row);
+  }
+}
+const rowOf = id => $('list').querySelector('.orow[data-id="' + CSS.escape(id) + '"]');
+async function stepOrder(e, delta, dir) {
+  const j = moveBy(vault.data.entries, e.id, delta); if (j < 0) return;
+  await vault.save(); renderList();
+  const r = rowOf(e.id); if (r) { let b = r.querySelector('[data-dir="' + dir + '"]'); if (b.disabled) b = r.querySelector('[data-dir="' + (dir === 'up' ? 'down' : 'up') + '"]'); b.focus(); }
+  say((e.issuer || e.label) + ' moved to ' + (j + 1) + ' of ' + vault.data.entries.length + '.');
+}
+function dragStart(ev, row, e) {
+  if (ev.button > 0) return;
+  ev.preventDefault();
+  // listened for on the document: moving the row in the page drops a pointer capture, so it isn't relied on
+  const list = $('list'), group = row.dataset.group, pid = ev.pointerId;
+  row.classList.add('dragging');
+  const move = m => {
+    if (m.pointerId !== pid) return;
+    if (m.clientY < 70) scrollBy(0, -14); else if (m.clientY > innerHeight - 70) scrollBy(0, 14);
+    const sibs = [...list.querySelectorAll('.orow[data-group="' + group + '"]')].filter(r => r !== row); if (!sibs.length) return;
+    const before = sibs.find(r => { const b = r.getBoundingClientRect(); return m.clientY < b.top + b.height / 2; });
+    if (before) { if (row.nextElementSibling !== before) list.insertBefore(row, before); }
+    else { const last = sibs[sibs.length - 1]; if (last.nextElementSibling !== row) last.after(row); }
+  };
+  const end = async m => {
+    if (m.pointerId !== pid) return;
+    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); document.removeEventListener('pointercancel', end);
+    row.classList.remove('dragging');
+    const to = [...list.querySelectorAll('.orow')].map(r => r.dataset.id).indexOf(e.id);
+    const j = moveTo(vault.data.entries, e.id, to);
+    if (j >= 0) { await vault.save(); say((e.issuer || e.label) + ' moved to ' + (j + 1) + ' of ' + vault.data.entries.length + '.'); }
+    renderList();
+  };
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 }
 async function hotpNext(e) { e.counter = (e.counter || 0) + 1; e.lastCode = await codeFor(Object.assign({}, e, { counter: e.counter - 1 }), 0); await saveAll(); renderList(); }
-async function saveAll() { await vault.save(); pushMirror(false); maybeAutoBackup(false); }
+async function saveAll() { renumber(vault.data.entries); await vault.save(); pushMirror(false); maybeAutoBackup(false); }
 
 // ---- 1.1: automatic backup to the PC (opt-in; switched on after your first backup): when something isn't in the latest backup and the
 // PC is reachable, the already-encrypted vault goes to Hallow Remote - at most once a day. Remote keeps the last 10, unopened.
@@ -586,7 +689,7 @@ function backupSheet(toPc, backTo) {
 async function restoreText(text) {
   const kind = backupKind(text);
   const pw = await askPassword(kind === 'passcode' ? 'This automatic backup is locked with the Authenticator passcode this phone had when it was made. That passcode:' : 'The backup password:'); if (pw == null) return;
-  try { const entries = await readAnyBackup(text, pw); confirmSheet('Restore', entries, []); } catch (x) { toast(x.message, 4000); restoreSheet(); }
+  try { const entries = restoreOrder(await readAnyBackup(text, pw)); confirmSheet('Restore', entries, []); }   /* 1.2: in the backup's order */ catch (x) { toast(x.message, 4000); restoreSheet(); }
 }
 async function restoreSheet() {
   const s = sheet('Restore a backup', () => addSheet());
@@ -709,11 +812,12 @@ function wire() {
   $('b_add').addEventListener('click', addSheet); $('b_set').addEventListener('click', settingsSheet); $('b_lock').addEventListener('click', () => lockNow('Locked.'));
   $('b_back').addEventListener('click', back);
   $('search').addEventListener('input', ev => { filter = ev.target.value; renderList(); });
+  $('b_order').addEventListener('click', () => setOrdering(true)); $('cb_next').addEventListener('click', copyNext); $('cb_close').addEventListener('click', () => { copied = null; copyBar(); });
   for (const ev of ['pointerdown', 'keydown', 'scroll', 'touchstart']) addEventListener(ev, () => locker.touch(), { passive: true, capture: true });
   document.addEventListener('visibilitychange', () => { if (locker.visibility(document.visibilityState) === false && document.visibilityState === 'visible' && vault.unlocked) tick(true); });
   addEventListener('pagehide', () => { if (vault.unlocked && locker.hidden) lockNow(null); });
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (vault.unlocked) renderInstall(); });
-  ticker = setInterval(() => { locker.tick(); if (vault.unlocked && !$('v_main').classList.contains('hidden')) tick(false); }, 1000);
+  ticker = setInterval(() => { locker.tick(); if (vault.unlocked && !$('v_main').classList.contains('hidden')) tick(false); copyBar(); }, 1000);
 }
 async function start() {
   wire();
