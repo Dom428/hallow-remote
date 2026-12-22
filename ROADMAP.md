@@ -51,19 +51,19 @@
 
 ### Gaps vs Unified Remote
 What Unified Remote, KDE Connect and Steam Link's phone controls do that Hallow Remote doesn't (yet):
-- Mouse trackpad and keyboard from the phone - **buildable** (SendInput on the PC; opt-in) -> 1.7
-- Updates itself - **buildable** (GitHub releases with checksum, like Hallow Hub) -> 1.7
-- Media keys, PC volume and now playing without Hallow Mixer - **buildable** (media keys, Windows Core Audio, Windows' media sessions) -> 1.8
-- Open an app on the PC from the phone - **buildable** (a list set up on the PC only; the phone can't add commands) -> 1.8
-- Send text to the PC clipboard - **buildable** (opt-in) -> 1.9
-- Screen viewer - **buildable as a one-shot screen peek** (opt-in, off by default, the PC says each time) -> 1.9; a live screen stream is not planned (bandwidth and privacy)
-- Presentation remote - **buildable** (arrow keys on the keyboard page) -> 1.7
+- Mouse trackpad and keyboard from the phone - **buildable** (SendInput on the PC; opt-in) - **done in 1.7**
+- Updates itself - **buildable** (GitHub releases with checksum, like Hallow Hub) - **done in 1.7**
+- Media keys, PC volume and now playing without Hallow Mixer - **buildable** (media keys, Windows Core Audio, Windows' media sessions) - **done in 1.8**
+- Open an app on the PC from the phone - **buildable** (a list set up on the PC only; the phone can't add commands) - **done in 1.8**
+- Send text to the PC clipboard - **buildable** (opt-in) - **done in 1.9**
+- Screen viewer - **buildable as a one-shot screen peek** (opt-in, off by default, the PC says each time) - **done in 1.9**; a live screen stream is not planned (bandwidth and privacy)
+- Presentation remote - **buildable** (arrow keys on the keyboard page) - **done in 1.7**
 - App-specific remotes (90+ in Unified Remote) - **partly**: My buttons covers fixed actions; per-app remotes would need an action for each app - later; 1.15 adds per-app volume, mute and channel for every app in Hallow Mixer
-- File transfer phone <-> PC - **buildable** (upload into Downloads, opt-in; a Send to phone list set up on the PC) -> 1.11
+- File transfer phone <-> PC - **buildable** (upload into Downloads, opt-in; a Send to phone list set up on the PC) - **done in 1.11**
 - Wake-on-LAN - **done in 1.23 through Hallow Remote for Android** on the same home Wi-Fi (the PC tells the app its card while awake); waking from outside the home would need another always-on device on the network - not planned
-- Phone notifications on the PC, SMS, ring my phone, phone battery - **not buildable**: a web page can't read the phone's notifications, texts or battery; it needs a native phone app
+- Phone notifications on the PC, SMS, ring my phone, phone battery - SMS **done through Hallow Messages** (PC + Android); the rest **not buildable** here: a web page can't read the phone's notifications, texts or battery; it needs a native phone app
 - Widgets, voice control, Siri, NFC, smartwatch - native phone app features: **widgets done in 1.23 through Hallow Remote for Android** (mic, media, last clip, Feed now, VPN); the rest not planned
-- Light and dark themes (Unified Remote has themes) - **buildable** (the family light / dark switch, and the phone's own setting) -> 1.16
+- Light and dark themes (Unified Remote has themes) - **buildable** (the family light / dark switch, and the phone's own setting) - **done in 1.16**
 - Streaming games with touch controls (Steam Link) - **not buildable** sensibly: needs a low-latency video encoder and stream; Steam Link already does it
 - Works on networks that block device-to-device traffic (KDE Connect over OpenVPN) - **already covered** by Tailscale
 
@@ -96,6 +96,6 @@ What Unified Remote, KDE Connect and Steam Link's phone controls do that Hallow 
 ### Later
 - ~~What the newer apps' pipes / status didn't give in 1.18~~ - **done in 1.20** with VPN 1.2.6 (`nextProtocol`, `needsUac`, `windowsLogin`, `--keep-target`), Torrents 1.8 (`categories`, `--client`), Home 1.1 (Feed now range), Gear 1.2.2 / 1.3.1 (`refresh`, opaque ids, `lastKnown`, `waiting`), Tasks 1.2 (`quick`) and Email 1.1 (per-account labels and attention). Still open: Hallow Browser never writes `running:false` when it closes (Remote relies on its pipe); Hallow Home's feeder schedule and fountain reminders aren't in its status.json yet (the phone shows meals today and filter / cleaning due only)
 - Hallow Assist's online dots for your PCs on the phone: Assist 1.x keeps them inside its window and doesn't share them in its status - once it does, they can show on the Remote help card
-- Hallow Mixer 3.23's per-app volumes: Mixer's local API (state / set / mute / mic / media / preset / profile) doesn't expose apps yet - once it does, a per-app list fits the Remote tab
+- ~~Hallow Mixer 3.23's per-app volumes~~ - **done in 1.15** (Mixer 3.24 added `apps` to /state)
 - Guard's threat names: Guard's status only shares the count, so the phone shows the count and opens Guard's History on the PC
 - Notifications on the phone while the page is closed (game finished downloading, clip saved): Web Push goes through Google's / Apple's push servers and needs HTTPS - **1.13 does it while the page is open**; **1.23 does it with the page closed through Hallow Remote for Android** (`api/events`, a long poll - no push servers)
