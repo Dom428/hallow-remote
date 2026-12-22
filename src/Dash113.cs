@@ -29,7 +29,8 @@ namespace HallowRemote
                 { "lastScan", When(Get(s, "lastScan")) }, { "lastResult", Get(s, "lastGuardScanResult") as string }, { "lastKind", Get(s, "lastGuardScanKind") as string },
                 { "lastGuardScan", Get(s, "lastGuardScan") as string },
                 { "threats", threats == null ? null : (object)(int)Num(threats) }, { "watch", Get(s, "watchDownloads") is bool && (bool)Get(s, "watchDownloads") },
-                { "familyScore", Get(s, "familyScore") == null ? null : (object)(int)Math.Round(Num(Get(s, "familyScore"))) }, { "report", GuardReport(s) }, { "hardening", GuardHardening(s) } };   // v1.15
+                { "familyScore", Get(s, "familyScore") == null ? null : (object)(int)Math.Round(Num(Get(s, "familyScore"))) }, { "report", GuardReport(s) }, { "hardening", GuardHardening(s) },   // v1.15
+                { "recentThreats", GuardThreats(s) } };   // v1.39: Guard 1.13's newest threats by name (null with an older Guard: the count only)
         }
         // the message to show (null = not one of the fixed commands); err = Guard's refusal, or that it isn't running
         static string GuardDo(string d, out string err)

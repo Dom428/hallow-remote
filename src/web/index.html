@@ -68,8 +68,8 @@ html,body{overscroll-behavior-x:none}
 button.dc{font:inherit;color:inherit;text-align:left;width:100%;border:0}.dc.micon{background:var(--redfill);color:#fff}.dc.micon h3{color:#fff}
 .dclip{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--btn);border:0;padding:0;margin:4px 0 8px}
 .dclip img{width:100%;height:100%;object-fit:cover;display:block}.dclip .pb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;color:#fff;text-shadow:0 2px 10px #000}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--dotoff);vertical-align:middle}.dot.waiting{background:var(--green)}.dot.busy{background:var(--amber)}.dot.unknown{background:transparent;border:1.5px solid var(--muted);width:7px;height:7px}
-.pcr{display:flex;align-items:center;gap:8px;margin:8px 0}.pcr b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.pcr .btn{min-height:44px;font-size:14px;flex:0 0 auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--dotoff);vertical-align:middle}.dot.waiting{background:var(--green)}.dot.busy{background:var(--amber)}.dot.unknown{background:transparent;border:1.5px solid var(--muted);width:7px;height:7px}.dot.stale{background:var(--muted);opacity:.45}
+.pcr{display:flex;align-items:center;gap:8px;margin:8px 0}.pcr b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.pcr .btn{min-height:44px;font-size:14px;flex:0 0 auto}.pcn{flex:1;min-width:0;display:flex;flex-direction:column}.pcn small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thr{margin:8px 0;padding-top:8px;border-top:1px solid var(--line2)}.thn{overflow-wrap:anywhere}
 .apr{display:flex;align-items:center;gap:8px;margin:2px 0 8px 14px;font-size:13px}.apr .an{width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}.apr input[type=range]{height:24px}.apr .btn{min-height:36px;padding:6px 10px;font-size:13px}
 .apr select{background:var(--btn);color:var(--text);border:0;border-radius:8px;padding:7px 4px;font-size:13px;max-width:84px}
 .warn{color:var(--warn-text)}.good{color:var(--good-text)}.kv{display:flex;justify-content:space-between;margin:6px 0}.kv span{color:var(--muted)}
@@ -696,7 +696,7 @@ function renderDash(s) {
   if (gd) {
     var gc = gd.score == null ? '' : gd.score >= 80 ? 'good' : gd.score >= 60 ? 'warn' : 'bad';
     halves.push('<div class="dc" id="d_guard"><h3>Guard</h3><div class="dv ' + gc + '">' + (gd.score == null ? '-' : gd.score) + '</div><div class="sub">' + esc(gd.label || 'Safety score') + '</div>' +
-      '<div class="sub">' + (gd.threats ? '<span class="bad">' + gd.threats + (gd.threats == 1 ? ' threat' : ' threats') + ' in history</span>' : gd.lastScan ? 'Scanned ' + esc(gd.lastScan) : 'No scan yet') + '</div>' + guardWeekLine(gd) +
+      '<div class="sub">' + (gd.threats ? '<span class="bad">' + gd.threats + (gd.threats == 1 ? ' threat' : ' threats') + ' in history</span>' : gd.lastScan ? 'Scanned ' + esc(gd.lastScan) : 'No scan yet') + '</div>' + (gd.threats && gd.recentThreats && gd.recentThreats.length ? '<div class="sub thn" id="d_newthreat">Latest: <b>' + esc(gd.recentThreats[0].name) + '</b>' + (gd.recentThreats[0].action ? ' - ' + esc(gd.recentThreats[0].action) : '') + '</div>' : '') + guardWeekLine(gd) +
       '<div class="dbtns"><button class="btn" id="d_scan" ' + (gd.scanning ? 'disabled' : '') + ' onclick="act(\'a=guard&do=scan\')">' + (gd.scanning ? 'Scanning...' : 'Quick scan') + '</button></div></div>');
   }
   if (halves.length == 1) halves[0] = halves[0].replace('class="dc', 'class="dc full');
@@ -741,10 +741,26 @@ function guardWeekLine(gd) {
   return out.length ? '<div class="sub">' + out.join(' - ') + '</div>' : '';
 }
 function shieldHowTo() { return '<div class="sub"><b style="color:var(--text)">Shield isn\'t sharing counts.</b> In Shield 1.6 or newer: options page Update Hallow Shield to 1.6 and turn on <b>Share counts with the Hallow apps</b> in its options.gt; Stats Update Hallow Shield to 1.6 and turn on <b>Share counts with the Hallow apps</b> in its options.gt; turn on <b>Share counts with Hallow apps on this PC</b> (Hallow Setup 1.8 sets up its bridge).</div>'; }
+// v1.39: Guard 1.13's newest threats by name (an older Guard shares only the count)
+function threatRows(gd) {
+  var l = gd.recentThreats;
+  if (!l) return gd.threats ? '<div class="kv"><span>Threat history</span><span class="bad">' + gd.threats + (gd.threats == 1 ? ' threat' : ' threats') + '</span></div><div class="sub">Update Hallow Guard to 1.13 to see their names here.</div>' : '';
+  if (!l.length) return '<div class="kv"><span>Threat history</span><span style="color:var(--text)">Nothing found</span></div>';
+  var h = '<div style="margin-top:10px"><b>Threats found</b>' + (gd.threats > l.length ? ' <span class="sub">(newest ' + l.length + ' of ' + gd.threats + ')</span>' : '') + '</div>';
+  l.forEach(function (t) {
+    var bad = /^couldn't|waiting|not finished/.test(t.action || ''), sev = t.severity == 'High' || t.severity == 'Severe';
+    h += '<div class="thr"><div class="thn"><b>' + esc(t.name) + '</b></div><div class="sub">' + esc([t.kind, t.severity && t.severity != 'Unknown' ? t.severity : '', t.when].filter(Boolean).join(' - ')) + '</div>' +
+      '<div class="sub">' + (t.action ? '<span class="' + (bad ? 'bad' : 'good') + '">' + esc(t.action.charAt(0).toUpperCase() + t.action.slice(1)) + '</span>' : '') + (t.file ? (t.action ? ' - ' : '') + esc(t.file) : '') + '</div></div>';
+  });
+  return h + '<div class="dbtns"><button class="btn" onclick="act(\'a=guard&do=open\')">History on PC</button></div>';
+}
 function pcRows(pcs) {
   return pcs.map(function (p) {
     var t = p.online == 'waiting' ? 'Online' : p.online == 'busy' ? 'In a session' : p.online == 'offline' ? 'Offline' : 'Not checked yet';
-    return '<div class="pcr"><span class="dot ' + esc(p.online) + '" title="' + t + '"></span><b>' + esc(p.name) + '</b><button class="btn" ' + (p.online == 'offline' ? 'disabled ' : '') + 'onclick="openPc(this)" data-n="' + esc(p.name) + '">Open on PC</button></div>';
+    // v1.39: a dot Hallow Assist hasn't refreshed for a while (stale) is grey, with when it was last checked
+    var old = p.stale === true && p.online != 'unknown';
+    if (old) t = t + ' (last checked ' + (p.checked || 'a while ago') + ')';
+    return '<div class="pcr"><span class="dot ' + (old ? 'stale' : esc(p.online)) + '" title="' + esc(t) + '"></span><span class="pcn"><b>' + esc(p.name) + '</b>' + (old ? '<small>' + esc(p.checked ? 'Checked ' + p.checked : 'Not checked lately') + '</small>' : '') + '</span><button class="btn" ' + (p.online == 'offline' && !old ? 'disabled ' : '') + 'onclick="openPc(this)" data-n="' + esc(p.name) + '">Open on PC</button></div>';
   }).join('');
 }
 function openPc(b) { var n = b.getAttribute('data-n'); b.disabled = true; act('a=assist&do=connect&name=' + encodeURIComponent(n)).then(function () { lastDash = ''; lastFam = ''; }); }
@@ -756,6 +772,7 @@ function renderFam(s) {
     var r = gd.report, hd = gd.hardening;
     h += '<h2>Hallow Guard</h2><div class="card">';
     h += '<div class="kv"><b>Safety score</b><b>' + (gd.score == null ? '-' : gd.score) + (gd.familyScore != null ? ' <span class="sub">/ family ' + gd.familyScore + '</span>' : '') + '</b></div>';
+    h += threatRows(gd);   // v1.39
     if (r) {
       h += '<div style="margin-top:10px"><b>' + esc(r.headline || 'Weekly report') + '</b><div class="sub">' + esc([r.week ? 'Week ' + r.week.replace(/^\d{4}-/, '') : '', r.when].filter(Boolean).join(' - ')) + '</div></div>';
       h += '<div class="kv"><span>Score</span><span style="color:var(--text)">' + (r.previous != null ? r.previous + ' &rarr; ' : '') + (r.score == null ? '-' : r.score) + (r.delta ? ' (' + (r.delta > 0 ? '+' : '') + r.delta + ')' : '') + '</span></div>';
@@ -800,7 +817,7 @@ function notices(s) {
   }
   if (p.guard && s.guard) {
     var more = (s.guard.threats || 0) > (p.guard.threats || 0);
-    if (more) out.push({ t: 'Threat found', b: 'Microsoft Defender found ' + ((s.guard.threats || 0) - (p.guard.threats || 0) == 1 ? 'a threat' : 'threats') + ' - see Hallow Guard on your PC', tag: 'guard-bad', bad: true });
+    if (more) out.push({ t: 'Threat found', b: 'Microsoft Defender found ' + ((s.guard.threats || 0) - (p.guard.threats || 0) == 1 ? (s.guard.recentThreats && s.guard.recentThreats.length ? s.guard.recentThreats[0].name : 'a threat') : 'threats') + ' - see Hallow Guard on your PC', tag: 'guard-bad', bad: true });
     if (p.guard.scanning && !s.guard.scanning && !more) out.push(s.guard.lastResult == 'threats' ? { t: 'Threat found', b: 'The scan found something - see Hallow Guard on your PC', tag: 'guard-bad', bad: true } : { t: 'Scan finished', b: s.guard.lastResult == 'clean' ? 'Nothing found' : s.guard.lastResult == 'cancelled' ? 'The scan was stopped' : 'Hallow Guard finished scanning', tag: 'guard' });
   }
   if (p.assist && s.assist && p.assist.session != s.assist.session) {

@@ -82,12 +82,13 @@ namespace HallowRemote
         static List<object> AssistPcs(Dictionary<string, object> s)
         {
             var raw = Get(s, "pcs") as System.Collections.ArrayList; if (raw == null) return null;
-            var r = new List<object>();
+            var r = new List<object>(); var now = DateTime.Now;
             foreach (var o in raw)
             {
                 var p = o as Dictionary<string, object>; var name = Short(Get(p, "name") as string, 60); if (string.IsNullOrEmpty(name)) continue;
                 var on = Get(p, "online") as string; if (on != "waiting" && on != "busy" && on != "offline") on = "unknown";
-                r.Add(new Dictionary<string, object> { { "name", name }, { "online", on }, { "checked", When(Get(p, "checked")) } });
+                var age = MinutesSince(Get(p, "checked"), now);   // v1.39: how old the dot is - stale ones show grey
+                r.Add(new Dictionary<string, object> { { "name", name }, { "online", on }, { "checked", When(Get(p, "checked")) }, { "checkedMinutes", age }, { "stale", PcStale(age) } });
             }
             return r;
         }

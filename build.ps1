@@ -1,4 +1,6 @@
 ﻿# Builds HallowRemote.exe with the C# compiler that ships with Windows (.NET Framework 4.8) - nothing to install.
+#   .\build.ps1 -Tests   also tests\RemoteTests.exe (v1.39: made-up Guard / Assist data on the test pipes, and the built exe in test mode on 127.0.0.1)
+param([switch]$Tests)
 $ErrorActionPreference = 'Stop'
 $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $wpf = "$fw\WPF"
@@ -15,3 +17,10 @@ if ($mb) { throw ("MessageBox.Show is back in src - use Ask.Confirm / Ask.Tell i
 & "$fw\csc.exe" @args
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 "Built $out ($([math]::Round((Get-Item $out).Length / 1KB)) KB)"
+if ($Tests) {
+    $t = Join-Path $PSScriptRoot 'tests\RemoteTests.exe'
+    $targs = @($args | ForEach-Object { if ($_ -eq '/target:winexe') { '/target:exe' } elseif ($_ -eq "/out:$out") { "/out:$t" } else { $_ } }) + @('/main:HallowRemote.Tests.Run') + @(Get-ChildItem (Join-Path $PSScriptRoot 'tests') -Filter *.cs | ForEach-Object FullName)
+    & "$fw\csc.exe" @targs
+    if ($LASTEXITCODE -ne 0) { throw "Test build failed" }
+    "Built $t"
+}

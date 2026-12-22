@@ -7,6 +7,13 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.39
+- With Hallow Guard 1.13: the phone shows the names of the newest threats Microsoft Defender
+  found (up to 10) - what it was, when, how serious and what happened (removed, quarantined,
+  couldn't remove...) - on the Guard card and the Family tab. Only the file's name, never a folder.
+- Your PCs (Hallow Assist): a dot Assist hasn't refreshed for over 10 minutes is grey, with when
+  it was last checked.
+
 WHAT'S NEW IN 1.38
 - For Hallow Messages 1.6 with Hallow Remote for Android 1.17 (and Hallow Messages for Android 1.12 on your phone): conversations
   in Spam & blocked on your phone stay off this PC - ones this PC already had are removed - and Hallow Messages shows whether

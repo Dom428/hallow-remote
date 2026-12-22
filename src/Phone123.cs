@@ -205,7 +205,7 @@ namespace HallowRemote
 
         // the watcher: what the phone web page notices while it's open, noticed here for the app (only while the switch is on and a
         // phone with the app has been seen). Status files and the apps' own status only - names of torrents never go into a notice.
-        class Seen { public string Clip; public int TorDone = -1, Threats = -1, Damaged = -1; public bool Scanning; public string Assist; public HashSet<string> Home; }
+        class Seen { public string Clip; public int TorDone = -1, Threats = -1, Damaged = -1; public bool Scanning; public string Assist; public HashSet<string> Home; public string Newest; }
         bool eventWatch;
         void StartEventWatch()
         {
@@ -230,7 +230,7 @@ namespace HallowRemote
             if (first != null) s.Clip = (Get(first, "id") as string) + "|" + (Get(first, "game") as string) + "|" + Num(Get(first, "sec"));
             else if (c != null) s.Clip = "";
             var t = Family.StatusFile("Torrents"); if (t != null) s.TorDone = (int)Num(Get(t, "done"));
-            var g = GuardState(); if (g != null) { s.Threats = (int)Num(Get(g, "threats")); s.Scanning = g["scanning"] is bool && (bool)g["scanning"]; }
+            var g = GuardState(); if (g != null) { s.Threats = (int)Num(Get(g, "threats")); s.Scanning = g["scanning"] is bool && (bool)g["scanning"]; s.Newest = NewestThreat(g); }
             var v = Family.Running("Vault") ? Vault() : null; if (v != null) s.Damaged = (int)Num(Get(v, "damaged"));
             var a = AssistState(); if (a != null) s.Assist = a["session"] as string;
             if (g != null) lastGuardResult = Get(g, "lastResult") as string;
@@ -246,7 +246,7 @@ namespace HallowRemote
                 AddEvent("clip", "Clip saved", (parts.Length > 1 && parts[1].Length > 0 ? Short(parts[1], 60) : "Clip") + " - " + (sec / 60) + ":" + (sec % 60).ToString("00"));
             }
             if (p.TorDone >= 0 && s.TorDone > p.TorDone) AddEvent("torrent", "Download finished", s.TorDone - p.TorDone == 1 ? "Hallow Torrents finished a download" : "Hallow Torrents finished " + (s.TorDone - p.TorDone) + " downloads");
-            if (p.Threats >= 0 && s.Threats > p.Threats) AddEvent("threat", "Threat found", "Microsoft Defender found " + (s.Threats - p.Threats == 1 ? "a threat" : "threats") + " - see Hallow Guard on your PC");
+            if (p.Threats >= 0 && s.Threats > p.Threats) AddEvent("threat", "Threat found", ThreatNotice(s.Threats - p.Threats, s.Newest));   // v1.39: with its name when Guard 1.13+ shares it
             else if (p.Scanning && !s.Scanning && lastGuardResult == "threats") AddEvent("threat", "Threat found", "The scan found something - see Hallow Guard on your PC");
             if (p.Damaged >= 0 && s.Damaged > p.Damaged) AddEvent("backup", "Backup problem", "Hallow Vault found a damaged backup - check Hallow Vault on your PC");
             if (s.Assist != null && s.Assist != p.Assist)
