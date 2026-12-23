@@ -146,10 +146,11 @@ namespace HallowRemote
                     { "charging", Flag(d, "charging") }, { "full", Flag(d, "full") }, { "asleep", Flag(d, "asleep") }, { "connected", Flag(d, "connected") }, { "wired", Flag(d, "wired") },
                     // v1.20 (Gear 1.3.1+): remembered values and how old they are, or still waiting for the first report during a game
                     { "lastKnown", Flag(d, "lastKnown") }, { "waiting", Flag(d, "waiting") }, { "ago", Flag(d, "lastKnown") ? MinutesAgo(Get(d, "updated") ?? Get(d, "lastSeen")) : null } });
+                GearDev142((Dictionary<string, object>)devs[devs.Count - 1], d);   // v1.42 (Gear 1.6): its own low / very low, time left or full in
                 if (devs.Count >= 16) break;
             }
             o["devices"] = devs; o["lowAt"] = IntOrNull(Get(s, "lowAt")) ?? 20;
-            Gear120(o, s);
+            Gear120(o, s); Gear142(o, s);
             return o;
         }
 
@@ -215,6 +216,7 @@ namespace HallowRemote
             Action<string, Func<Dictionary<string, object>>> add = (k, f) => { try { var v = f(); if (v != null) o[k] = v; } catch { } };
             add("vpn", VpnState); add("torrents", TorrentsSummary); add("gear", GearState); add("home", HomeState);
             add("browser", BrowserState); add("tasks", TasksState); add("email", EmailState); add("financials", FinancialsState);
+            add("clock", ClockState);   // v1.42: Hallow Clock 1.6's world clocks, focus today and sleep timer (Apps142.cs)
             return o;
         }
         // numbers that change every second (kept out of the "something changed" check, like the PC stats)
@@ -223,6 +225,7 @@ namespace HallowRemote
             var o = new Dictionary<string, object>();
             try { var t = TorrentsLive(Get(apps, "torrents") as Dictionary<string, object>); if (t != null) o["torrents"] = t; } catch { }
             try { var t = TasksLive(Get(apps, "tasks") as Dictionary<string, object>); if (t != null) o["tasks"] = t; } catch { }
+            try { var t = ClockLive(Get(apps, "clock") as Dictionary<string, object>); if (t != null) o["clock"] = t; } catch { }   // v1.42: the sleep timer's seconds
             return o;
         }
 
@@ -261,6 +264,7 @@ namespace HallowRemote
                 case "link": return TimeSpan.FromSeconds(2);   // v1.28: a link from the phone into Hallow Browser
                 case "tasks:close": return TimeSpan.FromSeconds(2);   // v1.29: Close for a Not responding app (through Hallow Tasks)
                 case "tasks:boost": return TimeSpan.FromSeconds(5);   // v1.29: Game boost start / stop (through Hallow Tasks)
+                case "clock:sleep": return TimeSpan.FromSeconds(3);   // v1.42: start / cancel Hallow Clock's sleep timer
                 case "auth:xfer": return TimeSpan.Zero;   // counted in the 30 a minute only (the id is 128 random bits)
                 default: return TimeSpan.FromMilliseconds(300);
             }
@@ -314,6 +318,7 @@ namespace HallowRemote
                 case "home": return d == "feed" ? "home:feed" : null;
                 case "fin": return d == "lock" ? "fin" : null;
                 case "gear": return d == "refresh" ? "gear:refresh" : null;   // v1.20
+                case "clock": return d == "sleep" || d == "sleepcancel" ? "clock:sleep" : null;   // v1.42
             }
             return null;
         }
@@ -323,7 +328,7 @@ namespace HallowRemote
             string app, d; p.TryGetValue("app", out app); p.TryGetValue("do", out d);
             var kind = ActKind(app, d); if (kind == null) return R(false, "Not allowed");
             // checks that refuse before anything is sent (and before the rate limit counts it)
-            Dictionary<string, object> pre = ActCheck(app, d, p); if (pre != null) return pre;
+            Dictionary<string, object> pre = app == "clock" ? ClockActCheck(d, p) : ActCheck(app, d, p); if (pre != null) return pre;   // v1.42: Clock's checks need the Phone app switches
             var lim = RateLimited(kind); if (lim != null) { status = 429; return R(false, lim); }
             try { return ActRun(app, d, p); } catch { return R(false, "That didn't work"); }
         }
@@ -366,6 +371,7 @@ namespace HallowRemote
         {
             string err;
             if (app == "gear") return GearRefresh();
+            if (app == "clock") return ClockRun(d, p);   // v1.42
             if (app == "fin")
             {
                 err = Family.Error(Family.Send("Financials", "lock", 6000), "Hallow Financials isn't running");

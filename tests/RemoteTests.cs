@@ -15,7 +15,7 @@ using System.Web.Script.Serialization;
 
 namespace HallowRemote.Tests
 {
-    public static class Run
+    public static partial class Run
     {
         static int pass, fail;
         static void Ok(bool c, string what) { if (c) pass++; else fail++; Console.WriteLine((c ? "ok   " : "FAIL ") + what); }
@@ -32,8 +32,11 @@ namespace HallowRemote.Tests
             try
             {
                 Pure();
+                Pure142();
                 FakeApps(true);
+                FakeApps142();
                 InProcess();
+                InProcess142();
                 Cross();
             }
             catch (Exception e) { Ok(false, "unexpected: " + e); }
@@ -56,7 +59,7 @@ namespace HallowRemote.Tests
             Ok(!Server.PcStale(0) && !Server.PcStale(Server.PcStaleMinutes) && Server.PcStale(Server.PcStaleMinutes + 1) && Server.PcStale(null), "1.39 stale: over " + Server.PcStaleMinutes + " minutes, or never checked");
             Ok(Server.ThreatNotice(1, "Trojan:Win32/Wacatac.B!ml") == "Microsoft Defender found Trojan:Win32/Wacatac.B!ml - see Hallow Guard on your PC", "1.39 notice: one new threat by name");
             Ok(Server.ThreatNotice(1, null) == "Microsoft Defender found a threat - see Hallow Guard on your PC" && Server.ThreatNotice(2, "X") == "Microsoft Defender found threats - see Hallow Guard on your PC", "1.39 notice: as before without a name, or with more than one");
-            Ok(Program.Version == "1.41", "version 1.41");
+            Ok(Program.Version == "1.42", "version 1.42");
         }
 
         // made-up Hallow Guard (1.13 with recentThreats, or 1.12 without) and Hallow Assist (1.10+ pcs) on the ".test" pipes
@@ -155,6 +158,7 @@ namespace HallowRemote.Tests
                 Ok(np != null && (np["title"] as string) == "Made-up Song" && (np["app"] as string) == "Test Player", "cross: 1.40 - the test copy shows a made-up track, never what this PC is really playing");
                 var page = Get("");
                 Ok(page.Contains("function threatRows(gd)") && page.Contains("p.stale === true"), "cross: the phone page has the threat list and grey stale dots");
+                Cross142(st, page);   // v1.42: Gear 1.6, Clock 1.6, Photos 1.2 (RemoteTests142.cs)
                 if (Environment.GetEnvironmentVariable("HALLOW_REMOTE_KEEP") == "1") { Console.WriteLine("kept running: http://127.0.0.1:" + Port + "/" + Code + "/ (pid " + p.Id + ") - create " + Path.Combine(dir, "stop") + " to stop (15 min at most)"); for (int i = 0; i < 1800 && !File.Exists(Path.Combine(dir, "stop")); i++) Thread.Sleep(500); }
             }
             finally { try { if (!p.HasExited) p.Kill(); p.WaitForExit(5000); } catch { } }

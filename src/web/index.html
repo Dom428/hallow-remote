@@ -29,6 +29,7 @@ input[type=range]{flex:1;accent-color:var(--c,var(--accent));height:28px}:root.l
 /* v1.22 (Hallow Hub 2.28 look): one accent action per screen; the rest quiet - ghost (no fill), sel (a choice that's on: filled with the text colour), warnt (red text) */
 .btn.ghost{background:transparent;color:var(--soft)}.btn.sel{background:var(--text);color:var(--bg)}.btn.warnt{color:var(--red)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.dc .btn.chip{min-height:38px;padding:4px 12px;font-size:13px}#c_clock .chips{margin-top:8px}.wc small{color:var(--muted);font-size:12px;margin-left:4px}.wc b{font-variant-numeric:tabular-nums;font-weight:600}   /* v1.42: Hallow Clock's card */
 .np .t{font-weight:700;font-size:16px}.np .a{color:var(--muted);font-size:13px;margin:2px 0 10px}.np .b{display:flex;gap:8px}
 .games{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .g{position:relative;border-radius:10px;overflow:hidden;background:var(--btn);aspect-ratio:460/215;border:0;padding:0;color:#fff;text-align:left}
@@ -210,7 +211,7 @@ function render(s) {
   if (view == 'pad') { el('padoff').style.display = s.input ? 'none' : ''; el('padon').style.display = s.input ? '' : 'none'; }
   if (view == 'live') renderLive(s); if (view == 'mine') renderMine(s); if (view == 'files') renderFiles(s);
   var hasFam = !!(s.guard || s.shield || (s.assist && s.assist.pcs)); el('t_fam').style.display = hasFam ? '' : 'none'; if (view == 'fam') { if (hasFam) renderFam(s); else tab('dash'); }   // v1.15
-  var a2 = s.apps2 || {}, hasMore = ['vpn', 'gear', 'home', 'browser', 'tasks', 'email', 'financials'].some(function (k) { return a2[k]; }) || !!(s.shield && s.shield.sharing); el('t_more').style.display = hasMore ? '' : 'none'; el('t_tor').style.display = a2.torrents ? '' : 'none';   // v1.18
+  var a2 = s.apps2 || {}, hasMore = ['vpn', 'gear', 'home', 'browser', 'tasks', 'email', 'financials', 'clock'].some(function (k) { return a2[k]; }) || !!(s.shield && s.shield.sharing); el('t_more').style.display = hasMore ? '' : 'none'; el('t_tor').style.display = a2.torrents ? '' : 'none';   // v1.18
   if (view == 'more') { if (hasMore) renderMore(s); else tab('dash'); } if (view == 'tor') { if (a2.torrents) renderTorTab(s); else tab('dash'); }
   if (s.accent && s.accent !== curAccent) { curAccent = s.accent; var rs = document.documentElement.style; rs.setProperty('--accent', s.accent); rs.setProperty('--on-accent', s.onAccent || '#1a0e04'); applyLook(); }   // v1.5: the Hallow accent
   el('pc').textContent = s.pc; el('time').textContent = s.time;
@@ -980,13 +981,16 @@ function renderMore(s) {
     else g += ge.devices.map(function (d) {
       var st = d.waiting ? 'waiting for its battery report' + (ge.game ? ' (game running)' : '') : !d.connected ? 'Not connected' : d.asleep ? 'Asleep' : d.charging ? 'Charging' : d.wired && d.battery == null ? 'Wired' : d.full ? 'Full' : '';
       if (!d.waiting && d.lastKnown && d.battery != null) st = 'last known' + (d.ago != null ? ' &middot; ' + agoText(d.ago) : '') + (st ? ' &middot; ' + st : '');   // v1.20
-      var low = d.battery != null && d.battery <= ge.lowAt && !d.charging;
+      var low = d.battery != null && d.battery <= (d.lowAt != null ? d.lowAt : ge.lowAt) && !d.charging;   // v1.42: Gear 1.6's own "low at" per device
+      if (d.estimate && !d.waiting && !d.lastKnown) st = esc(d.estimate.charAt(0).toUpperCase() + d.estimate.slice(1)) + (st && st != 'Charging' ? ' &middot; ' + st : '');   // v1.42: "About 6 h left" / "Full in ~40 min"
       return '<div class="gd"><b>' + esc(d.name || d.kind) + '</b><span><span class="' + (low ? 'warn' : '') + '">' + (d.battery != null ? d.battery + '%' : '') + '</span>' + (st ? ' <span class="sub">' + st + '</span>' : '') + '</span></div>';
     }).join('');
     if (ge.running && ge.alert && ge.alert.deviceName) g += '<div class="note2" id="gear_alert"><span class="warn">' + esc(ge.alert.deviceName) + ': battery ' + (ge.alert.level == 'critical' ? 'very low' : 'low') + '</span> - the alert waits until your game ends</div>';
     if (ge.running && ge.canRefresh != null) g += '<div class="dbtns"><button class="btn" id="gear_refresh" onclick="post({app:\'gear\',do:\'refresh\'})"' + (ge.canRefresh ? '' : ' disabled') + '>Refresh</button></div>' + (ge.game ? '<div class="note2">Refresh waits until your game ends.</div>' : '');
     g += '</div>';
   }
+  var ck = a2.clock;   // v1.42: Hallow Clock 1.6 - world clocks, focus today, the sleep timer
+  if (ck) g += clockCard(ck, lv.clock || {});
   if (g) h += '<h2>This PC</h2><div class="grp">' + g + '</div>';
   // Personal: Email, Financials
   g = '';
@@ -1006,6 +1010,41 @@ function renderMore(s) {
   if (g) h += '<h2>Personal</h2><div class="grp">' + g + '</div>';
   el('v_more').innerHTML = h;
 }
+// v1.42: Hallow Clock 1.6's card. The time in each world clock comes from this phone's clock and the offset the PC sends.
+var sleepArm = false, sleepMin = 30, sleepThen = 'none';
+var THEN_WORDS = { none: 'Pause what\'s playing', screens: 'Turn the screens off', sleep: 'Put the PC to sleep', shutdown: 'Shut down the PC' };
+function zoneTime(off) { var d = new Date(Date.now() + off * 60000), h = d.getUTCHours(), m = d.getUTCMinutes(); return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
+function zoneDiff(off) { var mine = -new Date().getTimezoneOffset(), d = off - mine; if (!d) return 'Same time'; var a = Math.abs(d), hh = Math.floor(a / 60), mm = a % 60; return (d > 0 ? '+' : '-') + hh + (mm ? ':' + (mm < 10 ? '0' : '') + mm : '') + ' h'; }
+function mmss(s) { s = Math.max(0, s | 0); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+function clockCard(ck, cl) {
+  var g = '<div class="dc full" id="c_clock"><h3>Hallow Clock</h3>';
+  if (!ck.running) return g + notRunning('Hallow Clock') + '</div>';
+  var wc = (ck.worldClocks || []).filter(function (c) { return c.offsetMinutes != null; }), pin = wc.filter(function (c) { return c.pinned; });
+  var shown = (pin.length ? pin : wc).slice(0, 6);
+  if (shown.length) g += shown.map(function (c) { return '<div class="kv wc"><span>' + esc(c.name) + ' <small>' + zoneDiff(c.offsetMinutes) + '</small></span><b>' + zoneTime(c.offsetMinutes) + '</b></div>'; }).join('');
+  else if (ck.worldClocks) g += '<div class="sub">No world clocks yet - add cities in Hallow Clock on your PC.</div>';
+  var f = ck.focus || {};
+  if (f.today != null) g += '<div class="sub" id="clock_focus" style="margin-top:6px">Focus today: <b style="color:var(--text);font-weight:600">' + (f.today ? f.today + (f.today == 1 ? ' session' : ' sessions') : 'none yet') + '</b>' + (f.today && f.minutes ? ' &middot; ' + f.minutes + ' min' : '') + (f.streak ? ' &middot; ' + f.streak + '-day streak' : '') + '</div>';
+  var sl = ck.sleep || {}, al = ck.allows || {};
+  if (sl.on) {
+    var then = THEN_WORDS[sl.then] && sl.then != 'none' ? ' - then ' + THEN_WORDS[sl.then].charAt(0).toLowerCase() + THEN_WORDS[sl.then].slice(1) : '';
+    if (sl.countdown) g += '<div class="banner" id="clock_cd"><b class="warn">' + (sl.then == 'shutdown' ? 'Shutting down' : 'Going to sleep') + (cl.countdownSeconds != null ? ' in ' + cl.countdownSeconds + ' s' : ' soon') + '</b><div class="sub">Your PC shows the countdown with Cancel too.</div></div>';
+    else g += '<div class="kv" id="clock_sleep"><span>Sleep timer</span><b>' + (cl.sleepSeconds != null ? mmss(cl.sleepSeconds) + ' left' : 'On') + '</b></div><div class="note2">' + esc((sl.media ? 'Pauses what\'s playing' : 'Leaves what\'s playing') + then) + (sl.waitingForGame ? ' - waiting for your game to close' : '') + '</div>';
+    g += '<div class="dbtns"><button class="btn" id="clock_cancel" onclick="post({app:\'clock\',do:\'sleepcancel\'})">Cancel sleep timer</button></div>';
+  } else if (ck.canSleep) {
+    var thens = ['none', 'screens', 'sleep', 'shutdown'].filter(function (t) { return t == 'none' || t == 'screens' || al[t]; });
+    if (thens.indexOf(sleepThen) < 0) sleepThen = 'none';
+    g += '<div style="margin-top:10px"><b>Sleep timer</b></div>';
+    g += '<div class="chips" id="clock_mins">' + [15, 30, 45, 60, 90, 120].map(function (m) { return '<button class="btn chip' + (m == sleepMin ? ' sel' : '') + '" onclick="sleepMin=' + m + ';sleepArm=false;lastMore=\'\';renderMore(last)">' + m + ' min</button>'; }).join('') + '</div>';
+    g += '<div class="chips" id="clock_then">' + thens.map(function (t) { return '<button class="btn chip' + (t == sleepThen ? ' sel' : '') + '" onclick="sleepThen=\'' + t + '\';sleepArm=false;lastMore=\'\';renderMore(last)">' + (t == 'none' ? 'Just pause' : t == 'screens' ? 'Screens off' : t == 'sleep' ? 'Sleep' : 'Shut down') + '</button>'; }).join('') + '</div>';
+    if (sleepArm) g += '<div class="note2" id="clock_confirm">After ' + sleepMin + ' min: ' + esc(THEN_WORDS[sleepThen].charAt(0).toLowerCase() + THEN_WORDS[sleepThen].slice(1)) + (sleepThen == 'sleep' || sleepThen == 'shutdown' ? ' - your PC shows a 60-second countdown with Cancel first' : '') + '.</div>' +
+      '<div class="dbtns"><button class="btn' + (sleepThen == 'shutdown' ? ' danger' : ' go') + '" id="clock_yes" onclick="sleepGo()">Start</button><button class="btn" id="clock_no" onclick="sleepArm=false;lastMore=\'\';renderMore(last)">Cancel</button></div>';
+    else g += '<div class="dbtns"><button class="btn" id="clock_start" onclick="sleepArm=true;lastMore=\'\';renderMore(last)">Start sleep timer...</button></div>';
+    if (!al.sleep || !al.shutdown) g += '<div class="note2">' + (!al.sleep && !al.shutdown ? 'Sleep and shut down' : !al.sleep ? 'Sleep' : 'Shut down') + ' from the phone ' + (!al.sleep && !al.shutdown ? 'are' : 'is') + ' off in Hallow Remote on your PC (Phone app).</div>';
+  } else g += '<div class="note2">Update Hallow Clock to 1.6 for the sleep timer.</div>';
+  return g + '</div>';
+}
+function sleepGo() { var m = sleepMin, t = sleepThen; sleepArm = false; lastMore = ''; renderMore(last); post({ app: 'clock', do: 'sleep', min: m, then: t, media: 1, confirm: 'yes' }); }
 // v1.20: Hallow Home's own Feed now range (minPortions / maxPortions), 1 to 12 when it doesn't say
 function feedOf() { var h = last && last.apps2 && last.apps2.home; return (h && h.feeder) || {}; }
 function feedLo() { var f = feedOf(); return f.minPortions || 1; }

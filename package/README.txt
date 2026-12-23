@@ -7,6 +7,19 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.42
+- With Hallow Gear 1.6: the phone shows how long each battery has left ("about 6 h left") or
+  how soon it's full when charging, and uses each device's own low-battery level.
+- With Hallow Clock 1.6: a Hallow Clock card on the phone's Apps page - your pinned world clocks,
+  focus sessions today and your streak, and the sleep timer. Start one from the phone (15 min
+  to 2 h, then pause what's playing, turn the screens off, sleep or shut down) after a confirm
+  step, or cancel it. Before sleep or shut down your PC always shows Hallow Clock's 60-second
+  countdown with Cancel, and waits while a game is open. Sleep and shut down follow the Phone app
+  switches (shut down stays off unless you turn it on).
+- With Hallow Photos 1.2: Hallow Photos for Android can show your favourites and the albums you
+  made in Hallow Photos (photos in its Trash are left out). Favourites can't be changed from the
+  phone yet.
+
 WHAT'S NEW IN 1.39
 - With Hallow Guard 1.13: the phone shows the names of the newest threats Microsoft Defender
   found (up to 10) - what it was, when, how serious and what happened (removed, quarantined,

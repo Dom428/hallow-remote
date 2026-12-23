@@ -92,7 +92,7 @@ namespace HallowRemote
                     NotePhone(headers);
                     var r = ReadReceive(); var why = PhotosWhyOff(r); var m = AppManifest(PhotosAppDir);
                     json(200, new Dictionary<string, object> { { "ok", true }, { "version", Program.Version }, { "pc", Environment.MachineName }, { "csrf", CsrfToken }, { "https", cert != null },
-                        { "on", why == null }, { "why", why }, { "maxMB", r == null ? 0 : (int)(r.MaxBytes / 1048576) }, { "chunkMB", PhotoChunkMax / 1048576 }, { "items", LibraryIndex().Items.Count },
+                        { "on", why == null }, { "why", why }, { "maxMB", r == null ? 0 : (int)(r.MaxBytes / 1048576) }, { "chunkMB", PhotoChunkMax / 1048576 }, { "items", LibraryIndex().Items.Count }, { "favV", 1 }, { "canFav", false },   // v1.42: favourites and app albums in the library (read-only)
                         { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                     return true;
                 }
@@ -333,7 +333,7 @@ namespace HallowRemote
         }
 
         // ---- the library Hallow Photos lists (library.json: root + items). Read again only when the file changes.
-        public class PhotoItem { public string Id, Path, Sha, Type, Album, Name; public long Size; public DateTime Taken; public int W, H, Rot; public double? Lat, Lon; }   // v1.28: Rot - Hallow Photos 1.1's lossless turn (0 / 90 / 180 / 270)
+        public class PhotoItem { public string Id, Path, Sha, Type, Album, Name; public long Size; public DateTime Taken; public int W, H, Rot; public double? Lat, Lon; public bool Fav; }   // v1.28: Rot - Hallow Photos 1.1's lossless turn (0 / 90 / 180 / 270); v1.42: Fav - Hallow Photos 1.2's heart
         public class PhotoIndex
         {
             public string Root; public List<PhotoItem> Items = new List<PhotoItem>();
@@ -365,6 +365,7 @@ namespace HallowRemote
                         DateTime t; if (!DateTime.TryParse(Get(d, "t") as string ?? "", CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) t = DateTime.MinValue; it.Taken = t;
                         if (Get(d, "lat") != null && Get(d, "lon") != null) { it.Lat = Num(Get(d, "lat")); it.Lon = Num(Get(d, "lon")); }
                         it.Rot = PhotoRot(Get(d, "rot"));   // v1.28
+                        it.Fav = Get(d, "fav") is bool && (bool)Get(d, "fav");   // v1.42: Hallow Photos 1.2 (true only)
                         if (it.Id == null || !IdRx.IsMatch(it.Id) || string.IsNullOrEmpty(it.Path) || idx.Ids.ContainsKey(it.Id)) continue;
                         it.Name = System.IO.Path.GetFileName(it.Path);
                         idx.Items.Add(it); idx.Ids[it.Id] = it; if (it.Sha != null && !idx.Shas.ContainsKey(it.Sha)) idx.Shas[it.Sha] = it;
@@ -395,6 +396,7 @@ namespace HallowRemote
             if (i.Album != null) d["album"] = i.Album;
             if (i.Lat.HasValue) { d["lat"] = Math.Round(i.Lat.Value, 5); d["lon"] = Math.Round(i.Lon.Value, 5); }
             if (i.Rot != 0) d["rot"] = i.Rot;   // v1.28: only when Hallow Photos turned it (absent = 0)
+            if (i.Fav) d["fav"] = true;   // v1.42: a favourite in Hallow Photos 1.2 (absent = not one)
             return d;
         }
         // v1.28: "rot" in library.json - whole degrees, only 90 / 180 / 270; anything else (text, fractions, other angles, true) is 0 and left out
@@ -411,12 +413,18 @@ namespace HallowRemote
             IEnumerable<PhotoItem> pick = null;
             if (q.TryGetValue("month", out month) && Regex.IsMatch(month ?? "", @"^\d{4}-\d{2}$")) pick = idx.Items.Where(i => i.Taken != DateTime.MinValue && i.Taken.ToString("yyyy-MM", CultureInfo.InvariantCulture) == month);
             else if (q.TryGetValue("album", out album) && AlbumIdRx.IsMatch(album ?? "")) pick = idx.Items.Where(i => i.Album != null && AlbumId(i.Album) == album);
+            else if (q.TryGetValue("fav", out s) && s == "1") pick = idx.Items.Where(i => i.Fav);   // v1.42: favourites, newest first
+            else if (q.TryGetValue("appAlbum", out album) && AlbumIdRx.IsMatch(album ?? ""))   // v1.42: an album made in Hallow Photos
+            {
+                var a = AppAlbums().FirstOrDefault(x => x.Id == album);
+                pick = a == null ? Enumerable.Empty<PhotoItem>() : AppAlbumItems(a, idx);
+            }
             else if (q.TryGetValue("q", out words) && (words ?? "").Trim().Length > 0)
             {
                 var parts = words.Trim().ToLowerInvariant().Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).Take(6).ToArray();
                 pick = idx.Items.Where(i =>
                 {
-                    var hay = (i.Taken == DateTime.MinValue ? "" : i.Taken.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " " + MonthNames[i.Taken.Month - 1] + " " + i.Taken.Year) + " " + i.Album + " " + i.Name + " " + i.Type + (i.Lat.HasValue ? " place location gps" : "");
+                    var hay = (i.Taken == DateTime.MinValue ? "" : i.Taken.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " " + MonthNames[i.Taken.Month - 1] + " " + i.Taken.Year) + " " + i.Album + " " + i.Name + " " + i.Type + (i.Lat.HasValue ? " place location gps" : "") + (i.Fav ? " favourite favorite heart" : "");
                     hay = hay.ToLowerInvariant(); return parts.All(p => hay.Contains(p));
                 });
             }
@@ -430,7 +438,9 @@ namespace HallowRemote
             var albums = idx.Items.Where(i => i.Album != null).GroupBy(i => i.Album, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(g => (object)new Dictionary<string, object> { { "id", AlbumId(g.Key) }, { "name", g.First().Album }, { "n", g.Count() }, { "cover", g.First().Id } }).ToList();
             return new Dictionary<string, object> { { "ok", true }, { "total", idx.Items.Count }, { "undated", idx.Items.Count(i => i.Taken == DateTime.MinValue) }, { "months", months }, { "albums", albums },
-                { "recent", idx.Items.Take(60).Select(i => (object)ItemJson(i)).ToList() } };
+                { "recent", idx.Items.Take(60).Select(i => (object)ItemJson(i)).ToList() },
+                // v1.42 (Hallow Photos 1.2): favourites and the albums made in the app
+                { "favourites", idx.Items.Count(i => i.Fav) }, { "favCover", idx.Items.Where(i => i.Fav).Select(i => i.Id).FirstOrDefault() }, { "appAlbums", AppAlbumsJson(idx) } };
         }
         static string PhotoType(string ext)
         {
