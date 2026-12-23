@@ -234,6 +234,8 @@ function render(s) {
         h += appRows(mx, c.id);   // v1.15: the apps in this channel (Mixer 3.24+)
       });
       if (mx.spotifyAdMuted || mx.adsMutedToday) h += '<div class="note2" id="mx_ads">' + [mx.spotifyAdMuted ? '<span class="good">Spotify ad muted</span>' : '', mx.adsMutedToday ? num(mx.adsMutedToday) + (mx.adsMutedToday == 1 ? ' ad' : ' ads') + ' muted today' : ''].filter(Boolean).join(' &middot; ') + '</div>';   // v1.20: Hallow Mixer 3.27
+      if (mx.canHush) h += '<div class="session" id="mx_hush" style="margin-top:10px"><div><b>' + (mx.hushed ? 'Hushed' : 'Hush') + '</b><div class="sub">' + (mx.hushed ? 'Everything but Chat is muted' : 'Mute everything but Chat') + '</div></div>' +
+        '<button class="btn' + (mx.hushed ? ' on' : '') + '" style="white-space:nowrap;flex:none;margin-left:10px" onclick="act(\'a=hush&on=' + (mx.hushed ? 'off' : 'on') + '\')">' + (mx.hushed ? 'Bring sound back' : 'Hush') + '</button></div>';   // v1.44: Hallow Mixer 3.31
       h += '</div>';
       if (mx.presets && mx.presets.length) h += '<h2>Presets</h2><div class="chips">' + mx.presets.map(function (p) { return '<button class="btn" onclick="act(\'a=preset&name=' + encodeURIComponent(p) + '\')">' + esc(p) + '</button>'; }).join('') + '</div>';
       el('mixer').innerHTML = h;
@@ -273,12 +275,15 @@ function render(s) {
       h = '<h2>Hallow Clips</h2><div class="card"><div class="session"><div><b>' + (c.recording ? 'Recording' : 'Not recording') + '</b><div class="sub">' +
         (c.recording ? esc([c.game, c.seconds ? 'last ' + c.seconds + ' s' : ''].filter(Boolean).join(' - ')) : 'Start a game, or turn recording on in Hallow Clips') + '</div></div>' +
         '<button class="btn" id="saveclip" onclick="saveClip()"' + (c.recording ? '' : ' disabled') + '>Save clip</button></div>';
+      var lb = c.library;   // v1.44: the clips folder at a glance (Hallow Clips 1.18)
+      if (lb) h += '<div class="sub" id="cliplib" style="margin-top:8px">' + esc([num(lb.clips) + (lb.clips == 1 ? ' clip' : ' clips'), lb.size, lb.favorites ? num(lb.favorites) + ' starred' : '', lb.newest ? 'newest ' + lb.newest : ''].filter(Boolean).join(' · ')) +
+        (lb.space === 'full' || lb.space === 'low' ? ' <span style="white-space:nowrap" class="' + (lb.space === 'full' ? 'bad' : 'warn') + '">· disk ' + (lb.space === 'full' ? 'almost full' : 'space low') + '</span>' : '') + (lb.damaged ? ' <span class="bad">· ' + num(lb.damaged) + ' damaged</span>' : '') + '</div>';
       if (c.items.length) h += '<div style="margin-top:8px">' + c.items.map(function (x) {
         var t = esc([x.game, x.when].filter(Boolean).join(' - '));
         return '<button class="clip" onclick="watch(\'' + x.id + '\',\'' + t.replace(/'/g, '') + '\')">' + (x.thumb ? '<img loading="lazy" src="' + base + 'api/thumb/' + x.id + '" alt="">' : '<div class="ni"></div>') +
           '<div><b>' + (x.fav ? '&#9733; ' : '') + esc(x.game || 'Clip') + '</b><small>' + esc(x.when || '') + ' - ' + dur(x.sec) + ' - ' + (x.mb < 1 ? '&lt;1' : x.mb) + ' MB</small></div></button>';
       }).join('') + '</div>';
-      else h += '<div class="sub" style="margin-top:10px">No clips yet.</div>';
+      else if (!lb || !lb.clips) h += '<div class="sub" style="margin-top:10px">No clips yet.</div>';
       h += '</div>';
     }
     el('clips').innerHTML = h;
@@ -286,7 +291,7 @@ function render(s) {
   var v = s.vault;
   el('vault').innerHTML = !v ? '' : '<h2>Hallow Vault</h2><div class="card"><div class="session"><div><b>Game saves</b><div class="sub">' + (v.busy ? 'Backing up now...' : v.games.filter(function (g) { return g.last; }).length + ' of ' + v.games.length + ' games backed up') + '</div></div>' +
     '<button class="btn" onclick="act(\'a=backup\')"' + (v.busy ? ' disabled' : '') + '>' + (v.busy ? 'Backing up' : 'Back up now') + '</button></div>' +
-    (v.games.length ? '<div style="margin-top:8px">' + v.games.map(function (g) { return '<div class="vg"><b>' + esc(g.name) + '</b><span>' + (g.last ? esc(g.last) : 'Never') + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
+    (v.games.length ? '<div style="margin-top:8px">' + v.games.map(function (g) { return '<div class="vg"><b>' + esc(g.name) + '</b><span>' + (g.last ? esc(g.last) : 'Never') + (g.versions ? '<br>' + [num(g.versions) + (g.versions == 1 ? ' version' : ' versions'), g.size, g.pinned ? g.pinned + ' pinned' : ''].filter(Boolean).map(function (x) { return '<span style="white-space:nowrap">' + esc(x) + '</span>'; }).join(' · ') : '') + (g.alarm ? '<br><span style="color:var(--red)">saves look damaged</span>' : '') + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
   var o = s.overlay;
   el('overlay').innerHTML = !o ? '' : '<h2>Hallow Overlay</h2><div class="card session"><div><b>Overlay</b><div class="sub">' + (o.visible ? 'On screen' : 'Hidden') + '</div></div>' +
     '<button class="btn" onclick="act(\'a=overlay&do=' + (o.visible ? 'hide' : 'show') + '\')">' + (o.visible ? 'Hide' : 'Show') + '</button></div>';

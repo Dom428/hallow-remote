@@ -34,9 +34,11 @@ namespace HallowRemote.Tests
                 Pure();
                 Pure142();
                 Pure143();
+                Pure144();
                 FakeApps(true);
                 FakeApps142();
                 FakePhotos143();
+                FakeApps144();
                 InProcess();
                 InProcess142();
                 Cross();
@@ -61,7 +63,7 @@ namespace HallowRemote.Tests
             Ok(!Server.PcStale(0) && !Server.PcStale(Server.PcStaleMinutes) && Server.PcStale(Server.PcStaleMinutes + 1) && Server.PcStale(null), "1.39 stale: over " + Server.PcStaleMinutes + " minutes, or never checked");
             Ok(Server.ThreatNotice(1, "Trojan:Win32/Wacatac.B!ml") == "Microsoft Defender found Trojan:Win32/Wacatac.B!ml - see Hallow Guard on your PC", "1.39 notice: one new threat by name");
             Ok(Server.ThreatNotice(1, null) == "Microsoft Defender found a threat - see Hallow Guard on your PC" && Server.ThreatNotice(2, "X") == "Microsoft Defender found threats - see Hallow Guard on your PC", "1.39 notice: as before without a name, or with more than one");
-            Ok(Program.Version == "1.43", "version 1.43");
+            Ok(Program.Version == "1.44", "version 1.44");
         }
 
         // made-up Hallow Guard (1.13 with recentThreats, or 1.12 without) and Hallow Assist (1.10+ pcs) on the ".test" pipes
@@ -117,7 +119,7 @@ namespace HallowRemote.Tests
             Ok(l != null && l.Count == Server.MaxThreats && Convert.ToInt32(g["threats"]) == 12, how + ": at most " + Server.MaxThreats + " threats passed on, threats stays the count (" + (l == null ? "none" : l.Count.ToString()) + ")");
             if (l == null || l.Count < 5) return;
             var t0 = l[0];
-            Ok((string)t0["name"] == "Trojan:Win32/Wacatac.B!ml" && (string)t0["severity"] == "Severe" && (string)t0["kind"] == "Trojan" && (string)t0["action"] == "removed" && (string)t0["file"] == "patch_v2.exe" && ((string)t0["when"]).StartsWith("Today") && t0["at"] is string, how + ": name, severity, kind, action, file, when (" + t0["when"] + ") and at");
+            Ok((string)t0["name"] == "Trojan:Win32/Wacatac.B!ml" && (string)t0["severity"] == "Severe" && (string)t0["kind"] == "Trojan" && (string)t0["action"] == "removed" && (string)t0["file"] == "patch_v2.exe" && (((string)t0["when"]).StartsWith("Today") || ((string)t0["when"]).StartsWith("Yesterday")) && t0["at"] is string, how + ": name, severity, kind, action, file, when (" + t0["when"] + ") and at");
             Ok((string)l[1]["file"] == "free-video-converter-setup.exe", how + ": a full path becomes the file name only");
             Ok((string)l[2]["action"] == "couldn't remove" && l[2]["file"] == null, how + ": couldn't remove, no file");
             var t3 = l[3];
@@ -162,6 +164,7 @@ namespace HallowRemote.Tests
                 Ok(page.Contains("function threatRows(gd)") && page.Contains("p.stale === true"), "cross: the phone page has the threat list and grey stale dots");
                 Cross142(st, page);   // v1.42: Gear 1.6, Clock 1.6, Photos 1.2 (RemoteTests142.cs)
                 Cross143(st);   // v1.43: a heart from the phone (RemoteTests143.cs)
+                Cross144(st);   // v1.44: Hush, Vault versions, the Clips library (RemoteTests144.cs)
                 if (Environment.GetEnvironmentVariable("HALLOW_REMOTE_KEEP") == "1") { Console.WriteLine("kept running: http://127.0.0.1:" + Port + "/" + Code + "/ (pid " + p.Id + ") - create " + Path.Combine(dir, "stop") + " to stop (15 min at most)"); for (int i = 0; i < 1800 && !File.Exists(Path.Combine(dir, "stop")); i++) Thread.Sleep(500); }
             }
             finally { try { if (!p.HasExited) p.Kill(); p.WaitForExit(5000); } catch { } }

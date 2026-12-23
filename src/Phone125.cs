@@ -82,7 +82,7 @@ namespace HallowRemote
                 if (items.Count >= 30) break;
             }
             return new Dictionary<string, object> { { "ok", true }, { "running", true }, { "recording", Get(s, "recording") is bool && (bool)Get(s, "recording") }, { "game", Short(Get(s, "game") as string, 60) },
-                { "seconds", Num(Get(s, "seconds")) }, { "pausedFor", Short(Get(s, "pausedFor") as string, 40) }, { "items", items } };
+                { "seconds", Num(Get(s, "seconds")) }, { "pausedFor", Short(Get(s, "pausedFor") as string, 40) }, { "items", items }, { "library", ClipsLibrary(s) } };   // v1.44: library (Clips 1.18)
         }
 
         // a clip's picture: Hallow Clips' own JPG, else Windows' video thumbnail (made once, kept in thumbs\<id>-<size>-<time>.jpg)

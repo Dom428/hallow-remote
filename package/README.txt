@@ -7,6 +7,13 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.44
+- With Hallow Mixer 3.31: Hush from your phone - mutes everything but Chat, and Bring sound back turns on only what
+  Hush muted. Also a My buttons action.
+- With Hallow Vault 1.18: each game shows how many versions it has, their size and when it was last backed up.
+- With Hallow Clips 1.18: how many clips you have, how much space they take and the newest one.
+- Hallow Remote for Android 1.20 shows all of this too.
+
 WHAT'S NEW IN 1.43
 - With Hallow Photos 1.3: heart photos from your phone in Hallow Photos for Android 1.7 (the heart in its viewer, or
   press and hold a photo). Hallow Photos on this PC sets the heart, so it's the same on both.

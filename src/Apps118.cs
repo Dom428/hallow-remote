@@ -319,6 +319,7 @@ namespace HallowRemote
                 case "fin": return d == "lock" ? "fin" : null;
                 case "gear": return d == "refresh" ? "gear:refresh" : null;   // v1.20
                 case "clock": return d == "sleep" || d == "sleepcancel" ? "clock:sleep" : null;   // v1.42
+                case "mixer": return d == "hush" ? "mixer:hush" : null;   // v1.44: Hush (Hallow Mixer 3.31)
             }
             return null;
         }
@@ -328,7 +329,7 @@ namespace HallowRemote
             string app, d; p.TryGetValue("app", out app); p.TryGetValue("do", out d);
             var kind = ActKind(app, d); if (kind == null) return R(false, "Not allowed");
             // checks that refuse before anything is sent (and before the rate limit counts it)
-            Dictionary<string, object> pre = app == "clock" ? ClockActCheck(d, p) : ActCheck(app, d, p); if (pre != null) return pre;   // v1.42: Clock's checks need the Phone app switches
+            Dictionary<string, object> pre = app == "clock" ? ClockActCheck(d, p) : app == "mixer" ? (HushLine(Arg(p, "on")) == null ? R(false, "Say on, off or toggle") : null) : ActCheck(app, d, p); if (pre != null) return pre;   // v1.44: Hush checks its on= only   // v1.42: Clock's checks need the Phone app switches
             var lim = RateLimited(kind); if (lim != null) { status = 429; return R(false, lim); }
             try { return ActRun(app, d, p); } catch { return R(false, "That didn't work"); }
         }
@@ -372,6 +373,7 @@ namespace HallowRemote
             string err;
             if (app == "gear") return GearRefresh();
             if (app == "clock") return ClockRun(d, p);   // v1.42
+            if (app == "mixer") return Hush(Arg(p, "on"));   // v1.44 (Family144.cs)
             if (app == "fin")
             {
                 err = Family.Error(Family.Send("Financials", "lock", 6000), "Hallow Financials isn't running");

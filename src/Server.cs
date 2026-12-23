@@ -478,7 +478,7 @@ namespace HallowRemote
                     { "sec", Math.Round(Num(Get(c, "durationSec"))) }, { "mb", Math.Round(Num(Get(c, "sizeBytes")) / 1048576.0) }, { "thumb", th != null && File.Exists(th) }, { "fav", Get(c, "favorite") is bool && (bool)Get(c, "favorite") } });
                 if (items.Count >= 12) break;
             }
-            return new Dictionary<string, object> { { "recording", Get(s, "recording") is bool && (bool)Get(s, "recording") }, { "game", Get(s, "game") as string }, { "seconds", Num(Get(s, "seconds")) }, { "items", items } };
+            return new Dictionary<string, object> { { "recording", Get(s, "recording") is bool && (bool)Get(s, "recording") }, { "game", Get(s, "game") as string }, { "seconds", Num(Get(s, "seconds")) }, { "items", items }, { "library", ClipsLibrary(s) } };   // v1.44: library (Clips 1.18; Family144.cs)
         }
         static Dictionary<string, object> Vault()
         {
@@ -487,10 +487,14 @@ namespace HallowRemote
             foreach (var o in List(s, "games"))
             {
                 var g = o as Dictionary<string, object>; if (g == null || (Get(g, "off") is bool && (bool)Get(g, "off"))) continue;
-                games.Add(new Dictionary<string, object> { { "name", Get(g, "name") as string }, { "last", When(Get(g, "lastBackup")) }, { "versions", Num(Get(g, "versions")) } });
+                var one = new Dictionary<string, object> { { "name", Get(g, "name") as string }, { "last", When(Get(g, "lastBackup")) }, { "versions", Num(Get(g, "versions")) } };
+                VaultGame144(g, one);   // v1.44: at, sizeBytes, size, pinned, alarm (Vault 1.18; Family144.cs)
+                games.Add(one);
             }
             var chk = Get(s, "lastCheck") as Dictionary<string, object>;   // v1.13: damaged saves found by Vault's check (for the phone's notice)
-            return new Dictionary<string, object> { { "busy", Get(s, "busy") is bool && (bool)Get(s, "busy") }, { "games", games }, { "damaged", chk == null ? 0 : (int)Num(Get(chk, "damaged")) } };
+            var v = new Dictionary<string, object> { { "busy", Get(s, "busy") is bool && (bool)Get(s, "busy") }, { "games", games }, { "damaged", chk == null ? 0 : (int)Num(Get(chk, "damaged")) } };
+            Vault144(s, v);   // v1.44: totalBytes, total, lastBackupAt, lastBackup, lastBackupOk
+            return v;
         }
         static Dictionary<string, object> Overlay()
         {
@@ -595,7 +599,7 @@ namespace HallowRemote
         {
             var c = new List<Dictionary<string, object>>();
             Action<string, string, string> add = (id, label, group) => c.Add(new Dictionary<string, object> { { "id", id }, { "label", label }, { "group", group }, { "danger", id.StartsWith("power:") } });
-            add("mic", "Mic mute", "Hallow Mixer");
+            add("mic", "Mic mute", "Hallow Mixer"); add("hush", "Hush everything but Chat", "Hallow Mixer");   // v1.44
             foreach (var ch in ChannelNames) add("mute:" + ch, "Mute " + (ch == "other" ? "system" : ch), "Hallow Mixer");
             add("media:playpause", "Play / pause", "Hallow Mixer"); add("media:next", "Next track", "Hallow Mixer"); add("media:prev", "Previous track", "Hallow Mixer");
             var mx = Mixer("/state"); var presets = mx == null ? null : Get(mx, "presets") as System.Collections.ArrayList;
@@ -617,7 +621,7 @@ namespace HallowRemote
             var q = new Dictionary<string, string>(); int c = id.IndexOf(":"); var kind = c < 0 ? id : id.Substring(0, c); var arg = c < 0 ? "" : id.Substring(c + 1);
             switch (kind)
             {
-                case "mic": case "session": case "clip": case "backup": case "volmute": if (c >= 0) return null; q["a"] = kind; return q;
+                case "mic": case "session": case "clip": case "backup": case "volmute": case "hush": if (c >= 0) return null; q["a"] = kind; return q;   // v1.44: + hush (toggle)
                 case "pcmedia": if (arg != "playpause" && arg != "next" && arg != "prev") return null; q["a"] = "pcmedia"; q["do"] = arg; return q;
                 case "open": if (!System.Text.RegularExpressions.Regex.IsMatch(arg, "^[a-z0-9]{8}$")) return null; q["a"] = "open"; q["id"] = arg; return q;
                 case "mute": if (!Channels.Contains(arg)) return null; q["a"] = "mute"; q["ch"] = arg; return q;
@@ -670,7 +674,7 @@ namespace HallowRemote
             var o = new Dictionary<string, object> {
                 { "pc", Environment.MachineName },
                 { "stats", new Dictionary<string, object> { { "cpu", Math.Round(cpu) }, { "gpu", Math.Round(gpu) }, { "gpuTemp", Math.Round(gpuTemp) }, { "ramUsed", Math.Round(used, 1) }, { "ramTotal", Math.Round(total) } } },
-                { "mixer", Mixer("/state") },
+                { "mixer", MixerHush(Mixer("/state")) },   // v1.44: hushed / hushedChannels checked, canHush (Mixer 3.31)
                 { "hub", hub != null }, { "games", games },
                 { "session", SessionOn() },
                 { "clips", Clips() }, { "vault", Vault() }, { "overlay", Overlay() },
@@ -765,6 +769,7 @@ namespace HallowRemote
                 case "set": if (ch != null && Channels.Contains(ch) && int.TryParse(q.ContainsKey("v") ? q["v"] : "", out v)) msg = mix("/set?ch=" + ch + "&v=" + Math.Max(0, Math.Min(100, v))); break;
                 case "mute": if (ch != null && Channels.Contains(ch)) msg = mix("/mute?ch=" + ch + "&m=toggle"); break;
                 case "mic": msg = mix("/mic?mute=toggle"); break;
+                case "hush": { string on; q.TryGetValue("on", out on); return js.Serialize(Hush(on)); }   // v1.44: Hallow Mixer 3.31's Hush, through its family pipe (Family144.cs)
                 case "app": { var r = MixerApp(q); Changed(); return js.Serialize(r); }   // v1.15: one app's volume / mute / channel (Mixer 3.24+)
                 case "media": { string d; q.TryGetValue("do", out d); if (d == "playpause" || d == "next" || d == "prev") msg = mix("/media?do=" + d); break; }
                 case "preset": { string n; if (q.TryGetValue("name", out n) && n.Length < 60) msg = mix("/preset?name=" + Uri.EscapeDataString(n)); break; }
