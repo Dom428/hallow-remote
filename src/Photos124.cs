@@ -10,6 +10,7 @@
 //   POST api/photos/have    items=<sha>:<size>,... [verify=1] - which of these this PC has (verify=1: hashed again, now, from disk -
 //                                           what "Free up space" on the phone waits for)
 //   GET  api/photos/library[?month=YYYY-MM | album=<id> | q=<words>][&skip=n] - the library (months, albums, items: id, date, type, size)
+//   POST api/photos/fav     id, on=1|0 (form) - v1.43: a heart, set by Hallow Photos 1.3 over its pipe (Photos143.cs)
 //   GET  api/photos/thumb/<id>, api/photos/file/<id> (Range) - a picture of an item / the item itself
 //   GET  api/photos/app/latest.json, api/photos/app/<file>.apk, /<code>/photos-app - Hallow Photos for Android's signed update, from
 //                                           the android\photos folder (shipped next to this exe, or %APPDATA%\HallowRemote\android\photos)
@@ -92,7 +93,7 @@ namespace HallowRemote
                     NotePhone(headers);
                     var r = ReadReceive(); var why = PhotosWhyOff(r); var m = AppManifest(PhotosAppDir);
                     json(200, new Dictionary<string, object> { { "ok", true }, { "version", Program.Version }, { "pc", Environment.MachineName }, { "csrf", CsrfToken }, { "https", cert != null },
-                        { "on", why == null }, { "why", why }, { "maxMB", r == null ? 0 : (int)(r.MaxBytes / 1048576) }, { "chunkMB", PhotoChunkMax / 1048576 }, { "items", LibraryIndex().Items.Count }, { "favV", 1 }, { "canFav", false },   // v1.42: favourites and app albums in the library (read-only)
+                        { "on", why == null }, { "why", why }, { "maxMB", r == null ? 0 : (int)(r.MaxBytes / 1048576) }, { "chunkMB", PhotoChunkMax / 1048576 }, { "items", LibraryIndex().Items.Count }, { "favV", 1 }, { "canFav", CanFav },   // v1.42: favourites and app albums in the library; v1.43: canFav - the phone may set a heart (Hallow Photos 1.3)
                         { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
                     return true;
                 }
@@ -137,6 +138,11 @@ namespace HallowRemote
                 var p = Query(body); string items, ver; p.TryGetValue("items", out items); p.TryGetValue("verify", out ver);
                 client.SendTimeout = 60000;
                 json(200, HaveReply(rc, items, ver == "1")); return true;
+            }
+            if (api == "fav")   // v1.43: a heart from the phone (Photos143.cs) - needs photo backup allowed, not receiving on
+            {
+                int code; var body = ReadSmallBody(st, headers, buf, bodyAt, n, out code); if (body == null) { json(code, R(false, "Bad request")); return true; }
+                int status; var res = PhotoFav(Query(body), out status); json(status, res); return true;
             }
             if (off != null) { json(403, R(false, off)); return true; }
             if (api == "start")

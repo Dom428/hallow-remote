@@ -7,6 +7,10 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.43
+- With Hallow Photos 1.3: heart photos from your phone in Hallow Photos for Android 1.7 (the heart in its viewer, or
+  press and hold a photo). Hallow Photos on this PC sets the heart, so it's the same on both.
+
 WHAT'S NEW IN 1.42
 - With Hallow Gear 1.6: the phone shows how long each battery has left ("about 6 h left") or
   how soon it's full when charging, and uses each device's own low-battery level.
