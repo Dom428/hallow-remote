@@ -1,13 +1,14 @@
 // Hallow Authenticator - the phone app. Your 2FA codes live on this phone only (encrypted in IndexedDB); Hallow Remote just delivers the
 // page and, when you ask, keeps encrypted backups it can't read. Nothing secret goes to the PC unless you turn on the PC mirror.
-import { codeFor, nowSeconds, normalize, parseOtpauth, toOtpauth, clearKeyCache, b64ToBytes, bytesToB64, base32Encode, startCopied, copiedState, copiedText } from './otp.js';
-import { Vault, idbStorage, Locker, WrongPasscode, readAnyBackup, backupKind, waitAfterFails, rand, backupKeyFrom, makeBackupWithKey, markBackedUp, backupStatus, autoBackupDue, STALE_DAYS, shown, ensureOrder, renumber, restoreOrder, moveBy, moveTo, canMove, sortByName } from './vault.js';
+import { codeFor, nowSeconds, normalize, parseOtpauth, toOtpauth, clearKeyCache, b64ToBytes, bytesToB64, base32Encode, startCopied, copiedState, copiedText, copyBuzz, canVibrate } from './otp.js';
+import { Vault, idbStorage, Locker, WrongPasscode, readAnyBackup, backupKind, waitAfterFails, rand, backupKeyFrom, makeBackupWithKey, markBackedUp, backupStatus, autoBackupDue, STALE_DAYS, shown, ensureOrder, renumber, restoreOrder, moveBy, moveTo, canMove, sortByName,
+  previewImport, sameAccount, groupNames, addGroup, setGroup, renameGroup, deleteGroup, moveGroup, mergeGroups, groupCounts, listSections, toggleCollapsed, cleanGroupName, ICONS, ICON_TAGS, ICON_ATTRS, iconFor, autoIcon, setIcon, readAnyBackupData } from './vault.js';
 import { otpauthList, aegisExport, googleMigration, googleCan } from './exporters.js';
 import { qrSvg } from './qrcode.js';
 import { decodeImage } from './qr.js';
-import { parseAny, transferIds, openTransfer, normalizeCode, mirrorKeyFrom, sealMirror } from './importers.js';
+import { parseAny, transferIds, openTransfer, normalizeCode, mirrorKeyFrom, sealMirror, GoogleCollector, googleLinks } from './importers.js';
 
-export const VERSION = '1.2';
+export const VERSION = '1.3';
 const $ = id => document.getElementById(id);
 const vault = new Vault(idbStorage());
 let csrf = null, online = false, hello = null, installEvt = null, cfg = {}, storageState = { supported: false, persisted: false, asked: 0 };
@@ -106,6 +107,7 @@ function setupScreen(b) {
 async function unlocked() {
   const s = cfg = await vault.settings(); locker.set(s.lockMinutes, s.lockHidden); locker.arm();
   if (ensureOrder(vault.data)) { try { await vault.save(); } catch (x) { } }   // 1.2: a 1.1 vault keeps the order it showed
+  groupNames(vault.data);   // 1.3: the groups list (none in an older vault)
   if (!storageState.persisted) askPersist();
   show('v_main'); renderList(); renderInstall();
   setTimeout(() => maybeAutoBackup(false), 1500);
@@ -121,7 +123,7 @@ async function askPersist() {
   } catch (x) { }
   return storageState;
 }
-function lockNow(msg) { copied = null; copyBar(); setOrdering(false, true); vault.lock(); clearKeyCache(); locker.disarm(); $('list').textContent = ''; $('sheet').textContent = ''; stopCamera(); showLock(msg || null); }
+function lockNow(msg) { copied = null; gcol = null; copyBar(); setOrdering(false, true); vault.lock(); clearKeyCache(); locker.disarm(); $('list').textContent = ''; $('sheet').textContent = ''; stopCamera(); showLock(msg || null); }
 
 // ---- fingerprint / face: a passkey on this phone with the PRF extension (Android Chrome, iPhone iOS 18+). The passcode always works too.
 async function prfSupported() {
@@ -156,11 +158,19 @@ async function enrollBio() {
 let ticker = 0, filter = '';
 const codeCache = new Map();
 function tileColor(s) { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return 'hsl(' + (x % 360) + ',52%,38%)'; }
-// 1.2: your own order (pinned first) - see Reorder
-function sorted() {
-  const f = filter.toLowerCase();
-  return shown(vault.data.entries).filter(e => !f || (e.issuer + ' ' + e.label).toLowerCase().includes(f));
+// 1.3: the tile: the account's icon (drawn from the shapes in vault.js), or its first letter
+function iconSvg(ic) {
+  const g = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+  for (const [tag, attrs] of ic.d) { if (!ICON_TAGS.includes(tag)) continue; const a = {}; for (const k of ICON_ATTRS) if (attrs[k] != null) a[k] = String(attrs[k]); g.append(svg(tag, a)); }
+  return g;
 }
+function tileEl(e, forceIcon) {
+  const name = e.issuer || e.label || '?', ic = forceIcon === undefined ? iconFor(e) : forceIcon;
+  const t = h('div', { cls: 'tile' + (ic ? ' icon' : '') });
+  if (ic) { t.append(iconSvg(ic)); t.style.background = ic.bg; } else { t.textContent = (name[0] || '?').toUpperCase(); t.style.background = tileColor(name); }
+  return t;
+}
+// 1.2: your own order (pinned first) - see Reorder; 1.3: in groups - see listSections in vault.js
 const spaced = c => (c.length === 6 ? c.slice(0, 3) + ' ' + c.slice(3) : c.length === 8 ? c.slice(0, 4) + ' ' + c.slice(4) : c);
 // 1.1: "Hide codes until tapped" - a tap shows the code for 20 s (and copies it)
 const revealed = new Map(), REVEAL_MS = 20000;
@@ -179,28 +189,55 @@ function renderList() {
   renderBackupBar();
   if (!vault.unlocked) return;
   $('b_order').classList.toggle('hidden', ordering || vault.data.entries.length < 2);
+  renderChips();
   if (ordering) return renderOrder(list);
-  const items = sorted();
-  if (!vault.data.entries.length) list.append(h('div', { cls: 'card empty' }, h('p', { text: 'No accounts yet.' }), h('button', { cls: 'btn go', text: 'Add an account', onclick: addSheet }), h('p', { cls: 'sub small', text: 'Moving from Microsoft Authenticator? ' }, h('button', { cls: 'btn', text: 'How to move', onclick: msGuide }))));
-  for (const e of items) {
+  if (!vault.data.entries.length) { list.append(h('div', { cls: 'card empty' }, h('p', { text: 'No accounts yet.' }), h('button', { cls: 'btn go', text: 'Add an account', onclick: addSheet }), h('p', { cls: 'sub small', text: 'Coming from Google Authenticator? ' }, h('button', { cls: 'btn ghost', id: 'b_emptygoogle', text: 'Import its accounts', onclick: () => googleSheet() })), h('p', { cls: 'sub small', text: 'Moving from Microsoft Authenticator? ' }, h('button', { cls: 'btn ghost', text: 'How to move', onclick: msGuide })))); tick(true); return; }
+  // 1.3: groups - sections with a header you can fold, or only the group of the chosen chip
+  const gf = activeGroup(), secs = listSections(vault.data, gf, filter);
+  let any = false;
+  for (const sec of secs) {
+    if (sec.title) {
+      const key = sec.key, hd = h('button', { cls: 'ghead' + (sec.collapsed ? ' shut' : ''), 'data-key': key, 'aria-expanded': sec.collapsed ? 'false' : 'true', onclick: async () => { const shut = toggleCollapsed(vault.data, key); await vault.save(); renderList(); const b = $('list').querySelector('.ghead[data-key="' + CSS.escape(key) + '"]'); if (b) b.focus(); say(sec.title + (shut ? ' folded' : ' opened') + '.'); } },
+        h('span', { cls: 'chev', 'aria-hidden': 'true', text: sec.collapsed ? '▸' : '▾' }), h('span', { cls: 'gt', text: sec.title }), h('span', { cls: 'gc', text: String(sec.count) }));
+      list.append(hd);
+      if (sec.collapsed) { any = true; continue; }
+    }
+    for (const e of sec.items) { any = true; list.append(accountCard(e)); }
+  }
+  if (!any) list.append(h('div', { cls: 'card empty', id: 'emptyfilter' }, filter ? h('p', { text: 'Nothing matches "' + filter + '"' + (gf ? ' in ' + gf : '') + '.' }) : h('p', { text: 'No accounts in ' + gf + ' yet.' }),
+    gf && !filter ? h('button', { cls: 'btn go', id: 'b_fillgroup', text: 'Choose accounts for ' + gf, onclick: () => groupPickSheet(gf) }) : h('button', { cls: 'btn ghost', text: 'Show all accounts', onclick: () => { filter = ''; $('search').value = ''; setActiveGroup(''); } })));
+  tick(true);
+}
+function accountCard(e) {
+  {
     const code = h('div', { cls: 'code', 'data-code': '' }), next = h('div', { cls: 'next' });
     const fg = svg('circle', { cx: 17, cy: 17, r: 14, class: 'fg', 'stroke-dasharray': '87.96', transform: 'rotate(-90 17 17)' });
     const ring = svg('svg', { viewBox: '0 0 34 34', class: 'ring', 'aria-hidden': 'true' }); ring.append(svg('circle', { cx: 17, cy: 17, r: 14, class: 'bgc' }), fg);
     const secs = svg('text', { x: 17, y: 21, 'text-anchor': 'middle' }); ring.append(secs);
     const name = e.issuer || e.label;
     const card = h('button', { cls: 'acc', 'data-id': e.id, 'aria-label': 'Copy the code for ' + name },
-      h('div', { cls: 'tile', text: (name[0] || '?').toUpperCase() }),
+      tileEl(e),
       h('div', { cls: 'mid' }, h('div', { cls: 'nm', text: name }), e.issuer && e.label ? h('div', { cls: 'lb', text: e.label }) : null, code, next),
       h('div', { cls: 'side' }, e.type === 'hotp' ? h('span', { cls: 'more', role: 'button', text: 'Next', onclick: ev => { ev.stopPropagation(); hotpNext(e); } }) : ring,
         h('span', { cls: 'star' + (e.fav ? ' on' : ''), role: 'button', 'aria-label': e.fav ? 'Unpin' : 'Pin to the top', text: e.fav ? '★' : '☆', onclick: async ev => { ev.stopPropagation(); e.fav = !e.fav; await saveAll(); renderList(); } }),
         h('span', { cls: 'more', role: 'button', 'aria-label': 'Edit ' + name, text: '⋯', onclick: ev => { ev.stopPropagation(); editSheet(e); } })));
-    card.querySelector('.tile').style.background = tileColor(name);
     card.addEventListener('click', () => { if (cfg.hideCodes) { revealed.set(e.id, Date.now() + REVEAL_MS); tick(true); } copyCode(e, code.dataset.code); });
     if (e.notes) card.querySelector('.mid').append(h('div', { cls: 'lb notesmark', text: 'Has backup codes / notes' }));
     card._u = { e, code, next, fg, secs };
-    list.append(card);
+    return card;
   }
-  tick(true);
+}
+// 1.3: the group chips above the list (All, each group, then Groups... to manage them) - shown once there's a group
+const activeGroup = () => { const g = (vault.data.ui && vault.data.ui.filter) || ''; return g && groupNames(vault.data).includes(g) ? g : ''; };
+async function setActiveGroup(g) { vault.data.ui = vault.data.ui || {}; vault.data.ui.filter = g || ''; try { await vault.save(); } catch (x) { } renderList(); const c = $('chips').querySelector('.chip[aria-pressed="true"]'); if (c) c.focus(); }
+function renderChips() {
+  const c = $('chips'); c.textContent = '';
+  const names = vault.unlocked ? groupNames(vault.data) : [];
+  c.classList.toggle('hidden', !names.length || ordering || !vault.data.entries.length);
+  if (!names.length) return;
+  const cur = activeGroup(), counts = groupCounts(vault.data);
+  const chip = (label, g, n) => h('button', { cls: 'chip', 'aria-pressed': cur === g ? 'true' : 'false', 'data-group': g, onclick: () => setActiveGroup(g) }, label, n != null ? h('span', { cls: 'cn', text: String(n) }) : null);
+  c.append(chip('All', '', vault.data.entries.length), ...names.map(g => chip(g, g, counts[g] || 0)), h('button', { cls: 'chip ghostchip', id: 'b_groups', text: 'Groups…', onclick: () => groupsSheet() }));
 }
 async function tick(force) {
   if (!vault.unlocked) return;
@@ -226,6 +263,7 @@ async function copyCode(e, c) {
   const now = Date.now() / 1000, cp = startCopied(e, now);
   if (cp) c = (await codeFor(e, Math.floor(now))) || c;   // the code of this very second (the list may be a moment behind)
   try { await navigator.clipboard.writeText(c); } catch (x) { toast('Couldn\'t copy - the code is ' + spaced(c)); return; }
+  copyBuzz(cfg, navigator);   // 1.3
   if (!cp) { toast('Copied ' + (e.issuer || e.label) + ' code'); return; }
   copied = cp; copyBar(); say('Copied ' + (e.issuer || e.label) + ' code. It changes in ' + copiedState(cp, Date.now() / 1000).left + ' seconds.');
 }
@@ -257,6 +295,7 @@ async function copyNext() {
   const now = Date.now() / 1000, st = copiedState(copied, now), cp = startCopied(e, now, !st.expired);
   const c = await codeFor(e, cp.step * cp.period); if (!c) return;
   try { await navigator.clipboard.writeText(c); } catch (x) { toast('Couldn\'t copy - the code is ' + spaced(c)); return; }
+  copyBuzz(cfg, navigator, true);   // 1.3
   copied = cp; copyBar(); const s2 = copiedState(cp, Date.now() / 1000);
   say(s2.startsIn > 0 ? 'Next code copied. It works in ' + s2.startsIn + ' seconds.' : 'New code copied.');
 }
@@ -284,11 +323,10 @@ function renderOrder(list) {
     const name = e.issuer || e.label, cm = canMove(vault.data.entries, e.id);
     const handle = h('span', { cls: 'handle', 'aria-hidden': 'true', title: 'Drag to move', text: '⠿' });
     const row = h('div', { cls: 'orow' + (e.fav ? ' pinned' : ''), 'data-id': e.id, 'data-group': e.fav ? 'p' : 'n' }, handle,
-      h('div', { cls: 'tile', text: (name[0] || '?').toUpperCase() }),
+      tileEl(e),
       h('div', { cls: 'mid' }, h('div', { cls: 'nm', text: name }), h('div', { cls: 'lb', text: (e.fav ? 'Pinned' + (e.issuer && e.label ? ' - ' : '') : '') + (e.issuer ? e.label : '') })),
       h('button', { cls: 'ob', 'data-dir': 'up', 'aria-label': 'Move ' + name + ' up', text: '↑', disabled: !cm.up, onclick: () => stepOrder(e, -1, 'up') }),
       h('button', { cls: 'ob', 'data-dir': 'down', 'aria-label': 'Move ' + name + ' down', text: '↓', disabled: !cm.down, onclick: () => stepOrder(e, 1, 'down') }));
-    row.querySelector('.tile').style.background = tileColor(name);
     handle.addEventListener('pointerdown', ev => dragStart(ev, row, e));
     list.append(row);
   }
@@ -332,7 +370,7 @@ async function saveAll() { renumber(vault.data.entries); await vault.save(); pus
 // PC is reachable, the already-encrypted vault goes to Hallow Remote - at most once a day. Remote keeps the last 10, unopened.
 let autoBusy = false;
 async function autoBackupText() {
-  if (cfg.autoMode !== 'passcode' && vault.data.backupKey) return makeBackupWithKey(vault.data.entries, vault.data.backupKey);
+  if (cfg.autoMode !== 'passcode' && vault.data.backupKey) return makeBackupWithKey(vault.data.entries, vault.data.backupKey, vault.data.groups);
   return vault.passcodeBackup();
 }
 async function maybeAutoBackup(force) {
@@ -362,37 +400,75 @@ function opt(icon, title, sub, fn, id) { return h('button', { cls: 'opt', onclic
 function addSheet() {
   const s = sheet('Add an account');
   s.append(
-    opt('▣', 'Scan a QR code', 'The code a website shows when you set up an authenticator app (or Google Authenticator\'s export)', () => scanSheet(), 'o_scan'),
+    opt('▣', 'Scan a QR code', 'The code a website shows when you set up an authenticator app', () => scanSheet(), 'o_scan'),
+    opt('G', 'From Google Authenticator', 'Its "Transfer accounts" export: scan its QR codes, choose screenshots or paste the link', () => googleSheet(), 'o_google'),
     opt('⌨', 'Type a setup key', 'When the site shows a key like "JBSW Y3DP ..." instead', () => manualSheet(), 'o_manual'),
     opt('\u{1F5BC}', 'From a picture', 'A screenshot or photo of a QR code', () => pickImage(), 'o_image'),
     opt('\u{1F511}', 'From Hallow Keys', 'Move or copy the 2FA codes from Hallow Keys on your PC (a code it shows)', () => keysSheet(), 'o_keys'),
-    opt('⇩', 'Import a file or links', 'Aegis, 2FAS, otpauth:// links, or a Google Authenticator export code as text', () => importSheet(), 'o_import'),
+    opt('⇩', 'Import a file or links', 'Aegis, 2FAS, otpauth:// links, or a Google Authenticator export link', () => importSheet(), 'o_import'),
     opt('↺', 'Restore a backup', 'A Hallow Authenticator backup file, from this phone or your PC', () => restoreSheet(), 'o_restore'),
     opt('ℹ', 'Moving from Microsoft Authenticator', 'It can\'t export - here\'s how to move each account', () => msGuide(), 'o_ms'));
 }
 
-// adds entries (skipping ones already here); returns how many were added
-async function addEntries(list) {
+// adds entries (skipping ones already here - the same secret makes the same codes, whatever the name); returns how many were added.
+// group: undefined = keep each account's own group (from a backup or an Aegis / 2FAS file), '' = none, else that group for all.
+async function addEntries(list, group) {
   let added = 0, dup = 0;
   for (const e0 of list) {
     const e = Object.assign({}, e0); if (normalize(e)) continue;
-    if (vault.data.entries.some(x => x.secret === e.secret && x.issuer === e.issuer && x.label === e.label && x.type === e.type)) { dup++; continue; }
+    if (vault.data.entries.some(x => sameAccount(x, e))) { dup++; continue; }
     e.id = bytesToB64(rand(9)).replace(/[+/=]/g, ''); e.added = new Date().toISOString(); e.fav = !!e.fav; delete e.lastCode;
+    if (group !== undefined) { if (group) e.group = group; else delete e.group; }
+    if (e.icon) setIcon(e, e.icon);   // only icons this version knows
     vault.data.entries.push(e); added++;
   }
+  groupNames(vault.data);
   if (added) await saveAll();
   return { added, dup };
 }
-function confirmSheet(title, entries, skipped, onDone) {
-  const s = sheet(title, () => addSheet());
-  const boxes = entries.map(e => h('input', { type: 'checkbox', checked: true }));
-  s.append(h('div', { cls: 'card' }, h('p', { text: entries.length + (entries.length === 1 ? ' account' : ' accounts') + ' found:' }),
-    entries.map((e, i) => h('label', { cls: 'pick' }, boxes[i], h('div', {}, h('b', { text: e.issuer || e.label }), ' ', h('span', { cls: 'sub small', text: (e.issuer ? e.label + ' - ' : '') + (e.type === 'steam' ? 'Steam Guard' : e.type.toUpperCase() + (e.digits !== 6 ? ', ' + e.digits + ' digits' : '') + (e.type === 'totp' && e.period !== 30 ? ', ' + e.period + ' s' : '')) })))),
-    skipped && skipped.length ? h('p', { cls: 'sub small warn', text: 'Not added: ' + skipped.join('; ') }) : null));
-  s.append(h('button', { cls: 'btn go wide', id: 'b_addall', text: 'Add to this phone', onclick: async ev => {
-    ev.target.disabled = true; const r = await addEntries(entries.filter((e, i) => boxes[i].checked));
-    toast(r.added + ' added' + (r.dup ? ', ' + r.dup + ' already here' : '')); if (onDone) await onDone(r); show('v_main'); renderList();
-  } }));
+// 1.3: a group picker: No group, the groups, New group... (a name field). value() is '' or the name (a new one is made when used).
+function groupPicker(id, current, keepLabel) {
+  const names = groupNames(vault.data);
+  const sel = h('select', { cls: 'in', id },
+    keepLabel ? h('option', { value: '\u0001keep', text: keepLabel, selected: current === undefined }) : null,
+    h('option', { value: '', text: 'No group', selected: current === '' || current == null && !keepLabel }),
+    names.map(g => h('option', { value: g, text: g, selected: current === g })),
+    h('option', { value: '\u0001new', text: 'New group…' }));
+  const name = h('input', { cls: 'in hidden', id: id + '_new', placeholder: 'Group name (e.g. Work, Games)', maxlength: '30', autocomplete: 'off' });
+  sel.addEventListener('change', () => { name.classList.toggle('hidden', sel.value !== '\u0001new'); if (sel.value === '\u0001new') name.focus(); });
+  return { el: h('div', { cls: 'gpick' }, sel, name), sel,
+    value: () => sel.value === '\u0001keep' ? undefined : sel.value === '\u0001new' ? cleanGroupName(name.value) : sel.value };
+}
+function kindText(e) { return e.type === 'steam' ? 'Steam Guard' : e.type.toUpperCase() + (e.digits !== 6 ? ', ' + e.digits + ' digits' : '') + (e.type === 'totp' && e.period !== 30 ? ', ' + e.period + ' s' : ''); }
+// 1.3: a preview of what an import adds: each account with its icon, the ones already on this phone (or listed twice) left out, and a
+// group to put the new ones in
+function confirmSheet(title, entries, skipped, onDone, opts) {
+  opts = opts || {};
+  const s = sheet(title, opts.back || (() => addSheet()));
+  const pv = previewImport(vault.data.entries, entries), fresh = pv.filter(p => !p.dup).length, here = pv.filter(p => p.dup === 'here').length, twice = pv.filter(p => p.dup === 'twice').length;
+  const boxes = pv.map(p => h('input', { type: 'checkbox', checked: !p.dup, disabled: !!p.dup, 'aria-label': (p.e.issuer || p.e.label) + (p.dup ? ' (already on this phone)' : '') }));
+  const own = entries.some(e => e.group);
+  const gp = groupPicker('imp_group', own ? undefined : '', own ? 'Keep their own groups' : null);
+  const go = h('button', { cls: 'btn go wide', id: 'b_addall' });
+  const count = () => { const n = boxes.filter(b => b.checked).length; go.textContent = n ? 'Add ' + n + (n === 1 ? ' account' : ' accounts') : 'Nothing to add'; go.disabled = !n; };
+  boxes.forEach(b => b.addEventListener('change', count));
+  const summary = fresh + (fresh === 1 ? ' new account' : ' new accounts') + (here ? ', ' + here + ' already on this phone' : '') + (twice ? ', ' + twice + ' listed twice' : '') + '.';
+  s.append(h('p', { cls: 'sub', id: 'imp_summary', text: summary }),
+    h('div', { cls: 'card plist', id: 'imp_list' }, pv.map((p, i) => h('label', { cls: 'pick' + (p.dup ? ' dup' : '') }, boxes[i], tileEl(p.e),
+      h('div', { cls: 'mid' }, h('div', { cls: 'nm', text: p.e.issuer || p.e.label }), h('div', { cls: 'lb', text: [p.e.issuer ? p.e.label : '', kindText(p.e), p.e.group ? 'group ' + p.e.group : ''].filter(Boolean).join(' - ') })),
+      p.dup ? h('span', { cls: 'tag', text: p.dup === 'here' ? 'Already here' : 'Listed twice' }) : null))),
+    h('p', { cls: 'sub small warn' + (skipped && skipped.length ? '' : ' hidden'), id: 'imp_skipped', text: skipped && skipped.length ? 'Can\'t be added: ' + skipped.join('; ') : '' }),
+    fresh ? h('div', {}, h('label', { cls: 'f', for: 'imp_group', text: 'Put the new ones in a group' }), gp.el) : h('p', { cls: 'sub small', text: 'Everything here is already on this phone.' }),
+    go);
+  count(); $('toast').classList.remove('show');
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    const g = gp.value(), chosen = pv.filter((p, i) => boxes[i].checked).map(p => p.e);
+    // a backup's groups come in its own order (only the ones the chosen accounts use)
+    if (g === undefined && opts.groups) mergeGroups(vault.data, opts.groups.filter(n => chosen.some(e => cleanGroupName(e.group) === cleanGroupName(n))));
+    const r = await addEntries(chosen, g);
+    toast(r.added + ' added' + (here + r.dup ? ', ' + (here + r.dup) + ' already here' : '')); if (onDone) await onDone(r); show('v_main'); renderList();
+  });
 }
 function manualSheet() {
   const s = sheet('Type a setup key', () => addSheet());
@@ -418,8 +494,8 @@ function manualSheet() {
     } })));
 }
 
-// ---- QR codes: the camera (BarcodeDetector on Android Chrome, else this app's own reader) or a picture
-let camStream = null, camTimer = 0, google = null;
+/// ---- QR codes: the camera (BarcodeDetector on Android Chrome, else this app's own reader) or a picture
+let camStream = null, camTimer = 0, gcol = null;   // 1.3: gcol collects Google Authenticator's export codes (any order, any source)
 function stopCamera() { clearTimeout(camTimer); camTimer = 0; if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
 let detector;
 async function getDetector() {
@@ -429,28 +505,29 @@ async function getDetector() {
   return detector;
 }
 const canvas = document.createElement('canvas');
-async function decodeSource(src, w, h0) {
+// every QR code BarcodeDetector finds (a screenshot can hold more than one), else the first one this app's own reader finds
+async function decodeAll(src, w, h0) {
   const d = await getDetector();
-  if (d) { try { const r = await d.detect(src); if (r && r.length) return r[0].rawValue; } catch (x) { } }
+  if (d) { try { const r = await d.detect(src); if (r && r.length) return [...new Set(r.map(x => x.rawValue).filter(v => v != null))]; } catch (x) { } }
   for (const max of [1000, 640, 1600]) {
     const sc = Math.min(1, max / Math.max(w, h0)); canvas.width = Math.round(w * sc); canvas.height = Math.round(h0 * sc);
     const ctx = canvas.getContext('2d', { willReadFrequently: true }); ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
-    const t = decodeImage(ctx.getImageData(0, 0, canvas.width, canvas.height)); if (t != null) return t;
+    const t = decodeImage(ctx.getImageData(0, 0, canvas.width, canvas.height)); if (t != null) return [t];
     if (sc === 1) break;
   }
-  return null;
+  return [];
 }
-function scanSheet(onText, title) {
-  const s = sheet(title || 'Scan a QR code', () => addSheet());
+async function decodeSource(src, w, h0) { const all = await decodeAll(src, w, h0); return all.length ? all[0] : null; }
+function scanSheet(onText, title, backTo) {
+  const s = sheet(title || 'Scan a QR code', backTo || (() => addSheet()));
   const video = h('video', { playsinline: true, muted: true, autoplay: true }); video.muted = true;
-  const st = h('p', { cls: 'sub', id: 'scanmsg', text: 'Starting the camera...' });
-  s.append(h('div', { cls: 'cam' }, video, h('div', { cls: 'frame' })), st, h('button', { cls: 'btn wide', text: 'Use a picture instead', onclick: () => { stopCamera(); pickImage(onText); } }));
-  google = null;
+  const st = h('p', { cls: 'sub', id: 'scanmsg', role: 'status', text: 'Starting the camera...' });
+  s.append(h('div', { cls: 'cam' }, video, h('div', { cls: 'frame' })), st, h('button', { cls: 'btn wide', text: onText ? 'Use a picture instead' : 'Use pictures instead', onclick: () => { stopCamera(); pickImage(onText); } }));
   (async () => {
     try { camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
     catch (x) { st.textContent = 'The camera isn\'t available (' + (x.name === 'NotAllowedError' ? 'permission was refused - allow it in the browser\'s site settings' : x.message) + '). Use a picture instead.'; return; }
     video.srcObject = camStream; try { await video.play(); } catch (x) { }
-    st.textContent = 'Point the camera at the QR code.';
+    st.textContent = gcol && gcol.count && !gcol.complete ? googleMsg() : 'Point the camera at the QR code.';
     const loop = async () => {
       if (!camStream) return;
       if (video.videoWidth) { const t = await decodeSource(video, video.videoWidth, video.videoHeight); if (t != null && camStream) { if (await handleQr(t, onText, st) === 'done') { stopCamera(); return; } } }
@@ -459,24 +536,95 @@ function scanSheet(onText, title) {
     loop();
   })();
 }
+// one or more pictures (screenshots of Google's export codes, a site's QR code ...)
 function pickImage(onText) {
-  const inp = h('input', { type: 'file', accept: 'image/*' });
+  const inp = h('input', { type: 'file', accept: 'image/*', multiple: !onText });
   inp.addEventListener('change', async () => {
-    const f = inp.files && inp.files[0]; if (!f) return;
-    try { const bmp = await createImageBitmap(f); const t = await decodeSource(bmp, bmp.width, bmp.height); if (t == null) { toast('No QR code found in that picture - try a sharper one'); return; } await handleQr(t, onText, null); }
-    catch (x) { toast('Couldn\'t read that picture: ' + x.message); }
+    const files = [...(inp.files || [])]; if (!files.length) return;
+    const texts = []; let unread = 0;
+    for (const f of files) { try { const bmp = await createImageBitmap(f); const t = await decodeAll(bmp, bmp.width, bmp.height); if (bmp.close) bmp.close(); if (t.length) texts.push(...t); else unread++; } catch (x) { unread++; } }
+    if (!texts.length) { toast(files.length > 1 ? 'No QR codes found in those pictures - try sharper ones' : 'No QR code found in that picture - try a sharper one', 3500); return; }
+    if (onText) { onText(texts[0]); return; }
+    await handleTexts(texts, unread);
   });
   inp.click();
+}
+// several codes at once (pictures, pasted text): Google's export codes are collected; otherwise the first useful one is used
+async function handleTexts(texts, unread) {
+  const google = texts.filter(t => /^otpauth-migration:/i.test(String(t).trim()));
+  if (google.length) {
+    const r = feedGoogle(google);
+    if (gcol.complete) return googlePreview();
+    googleSheet(); toast(googleMsg(r, unread), 4500); return;
+  }
+  for (const t of texts) if (await handleQr(t, null, null) === 'done') return;
+}
+// ---- 1.3: Google Authenticator's export ("Transfer accounts"): otpauth-migration://offline?data=<protobuf>, decoded in importers.js
+function feedGoogle(texts) {
+  if (!gcol) gcol = new GoogleCollector();
+  const out = { fresh: 0, again: 0, bad: 0, errors: [] };
+  for (const t of texts) {
+    const parts = googleLinks(t); if (!parts.length) out.bad++;
+    for (const p of parts) { const k = gcol.add(p); if (k === 'new') out.fresh++; else if (k === 'again') out.again++; else { out.bad++; if (p.error) out.errors.push(p.error); } }
+  }
+  return out;
+}
+function googleMsg(r, unread) {
+  if (!gcol || !gcol.count) return r && r.errors.length ? r.errors[0] : 'No export codes read yet.';
+  const miss = gcol.missing(), parts = [];
+  if (r && !r.fresh && r.again) parts.push('That code was already read.');
+  if (r && r.errors.length) parts.push(r.errors[0] + '.');
+  parts.push(gcol.complete ? 'All ' + gcol.total + (gcol.total === 1 ? ' code' : ' codes') + ' read.' : gcol.progress() + ' - still missing: ' + (miss.length > 6 ? miss.slice(0, 6).join(', ') + '...' : miss.join(', ')) + '. Show the next one.');
+  if (unread) parts.push(unread + (unread === 1 ? ' picture had' : ' pictures had') + ' no QR code.');
+  return parts.join(' ');
+}
+function googlePreview() {
+  const r = gcol.result();
+  confirmSheet('From Google Authenticator', r.entries, r.skipped, () => { gcol = null; }, { back: () => googleSheet() });
+}
+function googleSheet() {
+  const s = sheet('From Google Authenticator', () => addSheet());
+  const st = h('div', { cls: 'gstat', id: 'g_status', role: 'status' });
+  const draw = () => {
+    st.textContent = '';
+    if (!gcol || !gcol.count) { st.classList.add('hidden'); return; }
+    st.classList.remove('hidden');
+    const r = gcol.result();
+    st.append(h('div', { cls: 'gprog' }, h('b', { text: gcol.complete ? 'All codes read' : gcol.progress() }), h('span', { cls: 'sub small', text: r.entries.length + (r.entries.length === 1 ? ' account' : ' accounts') + ' so far' + (gcol.complete ? '' : ' - still missing: ' + gcol.missing().join(', ')) })),
+      h('div', { cls: 'row' }, h('button', { cls: 'btn go', id: 'g_preview', text: gcol.complete ? 'Review and import' : 'Import what I have', onclick: googlePreview }),
+        h('button', { cls: 'btn ghost', id: 'g_reset', text: 'Start over', onclick: () => { gcol = null; googleSheet(); } })));
+  };
+  const ta = h('textarea', { cls: 'in', id: 'g_text', placeholder: 'otpauth-migration://offline?data=...', spellcheck: 'false', autocapitalize: 'off', 'aria-label': 'Export link' });
+  const pst = h('div', { cls: 'sub small bad', id: 'g_pastemsg' });
+  const fresh = !gcol || !gcol.count;
+  s.append(h('div', { cls: 'card' },
+      h('ol', { cls: 'steps' }, h('li', { text: 'On the old phone, open Google Authenticator: menu (☰ or your picture) > Transfer accounts > Export accounts.' }),
+        h('li', { text: 'Pick the accounts and tap Next. Google shows one QR code - or several ("1 of 3") when there are many.' }),
+        h('li', { text: 'Scan each one with this phone, or take screenshots on the old phone and choose them here. Nothing leaves this phone.' }))),
+    st,
+    h('button', { cls: 'btn wide' + (fresh ? ' go' : ''), id: 'g_scan', text: fresh ? 'Scan with the camera' : 'Scan the next code', onclick: () => scanSheet(null, 'Scan Google\'s export code', () => googleSheet()) }),
+    h('button', { cls: 'btn wide', id: 'g_pics', text: 'Choose screenshots', onclick: () => pickImage() }),
+    h('h3', { text: 'Or paste the link' }),
+    h('div', { cls: 'card' }, h('p', { cls: 'sub small', text: 'If a QR reader gave you the export as text: paste one or more otpauth-migration:// links (in any order).' }), ta, pst,
+      h('button', { cls: 'btn wide', id: 'g_read', text: 'Read the link', onclick: () => {
+        pst.textContent = ''; if (!/otpauth-migration:\/\//i.test(ta.value)) { pst.textContent = 'That isn\'t a Google Authenticator export link (they start with otpauth-migration://).'; return; }
+        const r = feedGoogle([ta.value]); ta.value = '';
+        if (!r.fresh && !r.again) { pst.textContent = r.errors[0] || 'Nothing could be read from that.'; return; }
+        if (gcol.complete) return googlePreview();
+        draw(); toast(googleMsg(r), 4000);
+      } })),
+    h('p', { cls: 'sub small', text: 'Some phones don\'t allow screenshots of the export screen - then scan it with this phone\'s camera. Accounts already here are left out; MD5 codes, which Google can hold but no current app uses, can\'t be added.' }));
+  draw();
 }
 // returns 'done' when scanning should stop
 async function handleQr(text, onText, st) {
   if (onText) { onText(text); return 'done'; }
   let r; try { r = await parseAny(text); } catch (x) { if (st) st.textContent = x.message; else toast(x.message); return 'more'; }
   if (r.kind === 'google') {
-    if (!google || google.id !== r.batch.id) google = { id: r.batch.id, size: r.batch.size, got: new Set(), entries: [], skipped: [] };
-    if (!google.got.has(r.batch.index)) { google.got.add(r.batch.index); google.entries.push(...r.entries); google.skipped.push(...r.skipped); }
-    if (google.got.size < google.size) { const m = 'Google Authenticator export: ' + google.got.size + ' of ' + google.size + ' codes scanned - show the next one.'; if (st) st.textContent = m; else toast(m); return 'more'; }
-    const g = google; google = null; confirmSheet('From Google Authenticator', g.entries, g.skipped); return 'done';
+    const f = feedGoogle([text]);
+    if (gcol.complete) { googlePreview(); return 'done'; }
+    if (st) st.textContent = googleMsg(f); else toast(googleMsg(f));
+    return 'more';
   }
   if (r.kind === 'keys') { keysSheet(r.code); return 'done'; }
   if (r.kind === 'mirror') { toast('That\'s a PC mirror code - open Settings > PC mirror to use it'); return 'more'; }
@@ -486,7 +634,7 @@ async function handleQr(text, onText, st) {
 
 function importSheet() {
   const s = sheet('Import', () => addSheet());
-  const ta = h('textarea', { cls: 'in', id: 'imp_text', placeholder: 'Paste otpauth:// links (one per line), a Google export code, or Aegis / 2FAS JSON', spellcheck: 'false' });
+  const ta = h('textarea', { cls: 'in', id: 'imp_text', placeholder: 'Paste otpauth:// links (one per line), Google export links, or Aegis / 2FAS JSON', spellcheck: 'false' });
   const st = h('div', { cls: 'sub small bad' });
   const run = async (text) => {
     st.textContent = '';
@@ -495,15 +643,16 @@ function importSheet() {
       if (r.needsPassword) { const pw = await askPassword('This ' + (r.kind === 'aegis' ? 'Aegis' : '2FAS') + ' export is encrypted. Its password:'); if (pw == null) return; st.textContent = 'Opening...'; r = await parseAny(text, pw); st.textContent = ''; }
       if (r.kind === 'backup') return restoreText(text);
       if (r.kind === 'keys') return keysSheet(r.code);
+      if (r.kind === 'google') { const f = feedGoogle([text]); if (gcol.complete) return googlePreview(); googleSheet(); toast(googleMsg(f), 4500); return; }   // 1.3
       if (!r.entries || !r.entries.length) { st.textContent = 'No accounts found in that.' + (r.skipped && r.skipped.length ? ' ' + r.skipped.join('; ') : ''); return; }
-      confirmSheet('Import', r.entries, r.skipped);
+      confirmSheet('Import', r.entries, r.skipped, null, { back: () => importSheet() });
     } catch (x) { st.textContent = x.message; }
   };
   const file = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', id: 'imp_file', cls: 'hidden' });
   file.addEventListener('change', async () => { const f = file.files && file.files[0]; if (f) run(await f.text()); });
   s.append(h('div', { cls: 'card' }, ta, st, h('div', { cls: 'row' }, h('button', { cls: 'btn go', id: 'imp_go', text: 'Import text', onclick: () => run(ta.value) }), h('button', { cls: 'btn', text: 'Choose a file', onclick: () => file.click() })), file),
-    h('div', { cls: 'card sub small' }, h('p', { text: 'Google Authenticator: on the old phone, menu > Transfer accounts > Export, then scan each QR code it shows with Scan a QR code (it counts "1 of 3"...).' }),
-      h('p', { text: 'Aegis: Settings > Import & Export > Export (JSON, encrypted or not). 2FAS: Settings > Backup > Export. Files stay on this phone.' })));
+    h('div', { cls: 'card sub small' }, h('p', {}, 'Google Authenticator: use ', h('button', { cls: 'btn ghost inline', text: 'From Google Authenticator', onclick: () => googleSheet() }), ' - it walks you through scanning its export codes.'),
+      h('p', { text: 'Aegis: Settings > Import & Export > Export (JSON, encrypted or not). 2FAS: Settings > Backup > Export. Their groups come along. Files stay on this phone.' })));
 }
 function askPassword(msg) {
   return new Promise(res => {
@@ -552,14 +701,78 @@ function editSheet(e) {
   const notes = h('textarea', { cls: 'in', id: 'e_notes', placeholder: 'This site\'s backup / recovery codes, or a note (kept encrypted on this phone, and in your backups)', spellcheck: 'false', maxlength: '4000' }); notes.value = e.notes || '';
   const notesBox = h('div', { cls: 'hidden', id: 'e_notesbox' }, notes, h('p', { cls: 'sub small', text: 'Most sites give you a few one-time backup codes when you turn on 2FA - keep them here so a lost phone isn\'t a locked account. They go into your backups and the Aegis export, never to the PC mirror.' }));
   const qrBox = h('div', { cls: 'hidden', id: 'e_qrbox' });
-  s.append(h('div', { cls: 'card' }, h('label', { cls: 'f', text: 'Site or app' }), iss, h('label', { cls: 'f', text: 'Account' }), lab,
+  // 1.3: the group, and the icon (automatic from the name, the letter, or one picked from the built-in set)
+  const gp = groupPicker('e_group', e.group || '');
+  let iconChoice = e.icon || 'auto';
+  const draft = () => ({ issuer: iss.value.trim(), label: lab.value.trim(), icon: iconChoice === 'auto' ? undefined : iconChoice });
+  const prev = h('div', { cls: 'iconprev', id: 'e_iconprev' }), prevTxt = h('span', { cls: 'sub small', id: 'e_icontext' });
+  const grid = h('div', { cls: 'icongrid hidden', id: 'e_icongrid', role: 'radiogroup', 'aria-label': 'Icon' });
+  const drawPrev = () => {
+    const d = draft(), ic = iconFor(d); prev.textContent = ''; prev.append(tileEl(d));
+    prevTxt.textContent = iconChoice === 'auto' ? 'Automatic' + (ic ? ' (' + ic.name + ')' : ' (the first letter)') : iconChoice === 'letter' ? 'The first letter' : (ic ? ic.name : '');
+    for (const b of grid.children) b.setAttribute('aria-checked', b.dataset.icon === iconChoice ? 'true' : 'false');
+  };
+  const choice = (id, label, ic) => h('button', { cls: 'ichoice', type: 'button', role: 'radio', 'data-icon': id, 'aria-label': label, title: label, onclick: () => { iconChoice = id; drawPrev(); } }, ic === 'auto' ? h('div', { cls: 'tile auto', text: 'A' }) : tileEl(draft(), ic), h('span', { text: label }));
+  grid.append(choice('auto', 'Automatic', 'auto'), choice('letter', 'Letter', null), ...ICONS.map(i => choice(i.id, i.name, i)));
+  iss.addEventListener('input', drawPrev);
+  const iconRow = h('div', { cls: 'iconrow' }, prev, h('div', { cls: 'mid' }, h('div', { text: 'Icon' }), prevTxt), h('button', { cls: 'btn ghost', id: 'e_iconbtn', type: 'button', text: 'Change', 'aria-expanded': 'false', onclick: ev => { const open = grid.classList.toggle('hidden') === false; ev.target.setAttribute('aria-expanded', String(open)); } }));
+  s.append(h('div', { cls: 'card' }, iconRow, grid, h('label', { cls: 'f', text: 'Site or app' }), iss, h('label', { cls: 'f', text: 'Account' }), lab, h('label', { cls: 'f', for: 'e_group', text: 'Group' }), gp.el,
     h('div', { cls: 'kv' }, h('span', { text: 'Kind' }), e.type === 'steam' ? 'Steam Guard' : e.type.toUpperCase() + ', ' + e.algo + ', ' + e.digits + ' digits' + (e.type === 'totp' ? ', ' + e.period + ' s' : '')),
     h('div', { cls: 'kv' }, h('span', { text: 'Added' }), new Date(e.added || Date.now()).toLocaleDateString()),
     h('button', { cls: 'btn wide', id: 'e_notesbtn', text: e.notes ? 'Show backup codes / notes' : 'Add backup codes / notes', onclick: ev => { notesBox.classList.remove('hidden'); ev.target.classList.add('hidden'); notes.focus(); } }), notesBox,
-    h('button', { cls: 'btn go wide', id: 'e_save', text: 'Save', onclick: async () => { e.issuer = iss.value.trim().slice(0, 80); e.label = lab.value.trim().slice(0, 120); if (!e.issuer && !e.label) e.label = 'Account'; const nv = notes.value.slice(0, 4000); if (nv.trim()) e.notes = nv; else delete e.notes; await saveAll(); toast('Saved'); show('v_main'); renderList(); } })),
+    h('button', { cls: 'btn go wide', id: 'e_save', text: 'Save', onclick: async () => { e.issuer = iss.value.trim().slice(0, 80); e.label = lab.value.trim().slice(0, 120); if (!e.issuer && !e.label) e.label = 'Account'; const nv = notes.value.slice(0, 4000); if (nv.trim()) e.notes = nv; else delete e.notes; setIcon(e, iconChoice); setGroup(vault.data, [e.id], gp.value()); await saveAll(); toast('Saved'); show('v_main'); renderList(); } })),
     h('div', { cls: 'card' }, h('button', { cls: 'btn wide', id: 'e_qr', text: 'Show a QR code to move it to another app', onclick: () => { qrBox.classList.toggle('hidden'); if (!qrBox.firstChild) qrBox.append(h('p', { cls: 'sub small warn', text: 'Anyone who scans or photographs this can make your codes. Scan it with the other app now, check it shows the same code, then hide it.' }), h('div', { cls: 'qrwrap', id: 'e_qrcode' }, qrSvg(toOtpauth(e), 'M'))); } }), qrBox,
       h('button', { cls: 'btn wide', text: 'Show the setup key', onclick: () => { keyBox.classList.toggle('hidden'); } }), keyBox), del);
+  drawPrev();
   keyBox.append(h('p', { cls: 'sub small warn', text: 'Anyone who sees this can make your codes. Only use it to add the account to another authenticator.' }), h('p', { cls: 'mono', text: e.secret }), h('p', { cls: 'mono small sub', text: toOtpauth(e) }));
+}
+
+/// ---- 1.3: groups - make, rename, order, fill and delete them (accounts are never deleted with a group)
+function groupsSheet(backTo) {
+  const s = sheet('Groups', backTo || (() => { show('v_main'); renderList(); }));
+  const names = groupNames(vault.data), counts = groupCounts(vault.data);
+  const nn = h('input', { cls: 'in', id: 'gr_new', placeholder: 'New group name', maxlength: '30', autocomplete: 'off', enterkeyhint: 'done' });
+  const add = async () => { const n = addGroup(vault.data, nn.value); if (!n) { nn.focus(); return; } await vault.save(); groupsSheet(backTo); toast('Group ' + n + ' made - choose its accounts'); };
+  nn.addEventListener('keydown', ev => { if (ev.key === 'Enter') add(); });
+  s.append(h('p', { cls: 'sub small', text: 'Put accounts in groups to find them faster: the list shows each group under its own heading (tap it to fold it away), and the chips above the list show one group at a time. Groups are kept in your backups.' }),
+    h('div', { cls: 'card' }, h('div', { cls: 'row tight' }, nn, h('button', { cls: 'btn go', id: 'gr_add', text: 'Add', onclick: add }))));
+  if (!names.length) { s.append(h('div', { cls: 'card empty', id: 'gr_empty' }, h('p', { text: 'No groups yet.' }), h('p', { cls: 'sub small', text: 'Make one above, or open an account (⋯) and pick New group.' }))); return; }
+  const list = h('div', { cls: 'card glist', id: 'gr_list' });
+  names.forEach((g, i) => {
+    let armed = false;
+    const del = h('button', { cls: 'btn ghost dangert', 'data-act': 'delete', text: 'Delete', 'aria-label': 'Delete the group ' + g, onclick: async () => {
+      if (!armed && counts[g]) { armed = true; del.textContent = 'Tap again'; del.setAttribute('aria-label', 'Tap again to delete ' + g + ' - its ' + counts[g] + ' accounts stay, with no group'); say('Tap again to delete ' + g + '. Its accounts stay, with no group.'); return; }
+      deleteGroup(vault.data, g); await vault.save(); toast('Group ' + g + ' deleted - its accounts are still here'); groupsSheet(backTo);
+    } });
+    list.append(h('div', { cls: 'grow', 'data-group': g },
+      h('div', { cls: 'mid' }, h('div', { cls: 'nm', text: g }), h('div', { cls: 'lb', text: (counts[g] || 0) + ((counts[g] || 0) === 1 ? ' account' : ' accounts') })),
+      h('button', { cls: 'ob', 'data-dir': 'up', 'aria-label': 'Move ' + g + ' up', text: '↑', disabled: i === 0, onclick: async () => { moveGroup(vault.data, g, -1); await vault.save(); groupsSheet(backTo); focusGroupBtn(g, 'up'); } }),
+      h('button', { cls: 'ob', 'data-dir': 'down', 'aria-label': 'Move ' + g + ' down', text: '↓', disabled: i === names.length - 1, onclick: async () => { moveGroup(vault.data, g, 1); await vault.save(); groupsSheet(backTo); focusGroupBtn(g, 'down'); } }),
+      h('div', { cls: 'gacts' }, h('button', { cls: 'btn ghost', 'data-act': 'pick', text: 'Accounts', 'aria-label': 'Choose the accounts in ' + g, onclick: () => groupPickSheet(g, () => groupsSheet(backTo)) }),
+        h('button', { cls: 'btn ghost', 'data-act': 'rename', text: 'Rename', 'aria-label': 'Rename ' + g, onclick: () => renameSheet(g, backTo) }), del)));
+  });
+  s.append(list);
+}
+function focusGroupBtn(g, dir) { const r = $('sheet').querySelector('.grow[data-group="' + CSS.escape(g) + '"]'); if (!r) return; let b = r.querySelector('[data-dir="' + dir + '"]'); if (b.disabled) b = r.querySelector('[data-dir="' + (dir === 'up' ? 'down' : 'up') + '"]'); b.focus(); }
+function renameSheet(g, backTo) {
+  const s = sheet('Rename ' + g, () => groupsSheet(backTo));
+  const inp = h('input', { cls: 'in', id: 'gr_rename', value: g, maxlength: '30', autocomplete: 'off', enterkeyhint: 'done' }), st = h('div', { cls: 'sub small bad' });
+  const go = async () => { if (!cleanGroupName(inp.value)) { st.textContent = 'Type a name.'; return; } const n = renameGroup(vault.data, g, inp.value); await vault.save(); toast(n === cleanGroupName(inp.value) ? 'Renamed to ' + n : 'Moved into ' + n); groupsSheet(backTo); };
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
+  s.append(h('div', { cls: 'card' }, h('label', { cls: 'f', for: 'gr_rename', text: 'New name' }), inp, st, h('p', { cls: 'sub small', text: 'Giving it the name of another group puts the two together.' }), h('button', { cls: 'btn go wide', id: 'gr_renamego', text: 'Rename', onclick: go })));
+  setTimeout(() => { inp.focus(); inp.select(); }, 50);
+}
+// tick the accounts that belong in a group
+function groupPickSheet(g, backTo) {
+  const s = sheet(g + ': accounts', backTo || (() => { show('v_main'); renderList(); }));
+  const list = shown(vault.data.entries), boxes = list.map(e => h('input', { type: 'checkbox', checked: e.group === g }));
+  s.append(h('p', { cls: 'sub small', text: 'An account is in one group at a time - ticking one that\'s in another group moves it here.' }),
+    h('div', { cls: 'card plist', id: 'gp_list' }, list.length ? list.map((e, i) => h('label', { cls: 'pick' }, boxes[i], tileEl(e), h('div', { cls: 'mid' }, h('div', { cls: 'nm', text: e.issuer || e.label }), h('div', { cls: 'lb', text: [e.issuer ? e.label : '', e.group && e.group !== g ? 'now in ' + e.group : ''].filter(Boolean).join(' - ') })))) : h('p', { cls: 'sub', text: 'No accounts yet.' })),
+    h('button', { cls: 'btn go wide', id: 'gp_save', text: 'Save', onclick: async () => {
+      setGroup(vault.data, list.filter((e, i) => boxes[i].checked).map(e => e.id), g);
+      setGroup(vault.data, list.filter((e, i) => !boxes[i].checked && e.group === g).map(e => e.id), '');
+      await saveAll(); toast('Saved'); (backTo || (() => { show('v_main'); renderList(); }))();
+    } }));
 }
 
 // ---- settings
@@ -573,6 +786,13 @@ async function settingsSheet() {
   s.append(h('h3', { text: 'Locking and privacy' }), h('div', { cls: 'card' }, h('label', { cls: 'f', text: 'Lock after this long without use' }), mins,
     h('label', { cls: 'sw' }, h('span', { text: 'Lock as soon as I switch away from the app' }), hid), h('label', { cls: 'sw' }, h('span', { text: 'Show the next code' }), nxt),
     h('label', { cls: 'sw' }, h('span', {}, h('span', { text: 'Hide codes until tapped' }), h('br'), h('span', { cls: 'sub small', text: 'For a screen others can see: a tap shows the code for 20 seconds (and copies it).' })), hideC)));
+  // 1.3: a buzz on copy; groups
+  const vib = h('input', { type: 'checkbox', id: 's_vibrate', checked: st.vibrate !== false, disabled: !canVibrate(navigator) }); vib.addEventListener('change', async () => { cfg = await vault.setSettings({ vibrate: vib.checked }); if (vib.checked) copyBuzz(cfg, navigator); });
+  const gn = groupNames(vault.data);
+  s.append(h('h3', { text: 'Copying and groups' }), h('div', { cls: 'card', id: 's_copycard' },
+    h('label', { cls: 'sw' }, h('span', {}, h('span', { text: 'Vibrate when a code is copied' }), h('br'), h('span', { cls: 'sub small', id: 's_vibnote', text: canVibrate(navigator) ? 'A short buzz, so you know it worked without looking.' : 'This browser can\'t vibrate (iPhone Safari doesn\'t allow web apps to), so nothing happens here.' })), vib),
+    h('div', { cls: 'kv' }, h('span', { text: 'Groups' }), h('span', { id: 's_groupcount', text: gn.length ? gn.slice(0, 4).join(', ') + (gn.length > 4 ? ' +' + (gn.length - 4) : '') : 'none yet' })),
+    h('button', { cls: 'btn wide', id: 's_groups', text: 'Manage groups', onclick: () => groupsSheet(settingsSheet) })));
   // 1.1: storage that the browser doesn't clear by itself
   await askPersist();
   s.append(h('h3', { text: 'Storage on this phone' }), h('div', { cls: 'card', id: 's_storage' },
@@ -670,7 +890,7 @@ function backupSheet(toPc, backTo) {
       if (a.value.length < 8) { st.textContent = 'Use at least 8 characters.'; return; } if (a.value !== b.value) { st.textContent = 'They don\'t match.'; return; }
       ev.target.disabled = true; st.textContent = 'Encrypting...';
       try {
-        const bk = await backupKeyFrom(a.value), sent = vault.data.entries.map(e => Object.assign({}, e)), text = await makeBackupWithKey(sent, bk); a.value = b.value = '';
+        const bk = await backupKeyFrom(a.value), sent = vault.data.entries.map(e => Object.assign({}, e)), text = await makeBackupWithKey(sent, bk, vault.data.groups); a.value = b.value = '';
         let done;
         if (toPc) { const r = await post('api/backup', text, true); done = 'Saved on your PC as ' + r.name + ' (encrypted).'; }
         else {
@@ -689,7 +909,7 @@ function backupSheet(toPc, backTo) {
 async function restoreText(text) {
   const kind = backupKind(text);
   const pw = await askPassword(kind === 'passcode' ? 'This automatic backup is locked with the Authenticator passcode this phone had when it was made. That passcode:' : 'The backup password:'); if (pw == null) return;
-  try { const entries = restoreOrder(await readAnyBackup(text, pw)); confirmSheet('Restore', entries, []); }   /* 1.2: in the backup's order */ catch (x) { toast(x.message, 4000); restoreSheet(); }
+  try { const d = await readAnyBackupData(text, pw), entries = restoreOrder(d.entries); confirmSheet('Restore', entries, [], null, { groups: d.groups, back: () => restoreSheet() }); }   /* 1.2: in the backup's order; 1.3: with its groups */ catch (x) { toast(x.message, 4000); restoreSheet(); }
 }
 async function restoreSheet() {
   const s = sheet('Restore a backup', () => addSheet());
@@ -813,6 +1033,13 @@ function wire() {
   $('b_back').addEventListener('click', back);
   $('search').addEventListener('input', ev => { filter = ev.target.value; renderList(); });
   $('b_order').addEventListener('click', () => setOrdering(true)); $('cb_next').addEventListener('click', copyNext); $('cb_close').addEventListener('click', () => { copied = null; copyBar(); });
+  // 1.3: keyboard (a phone with a keyboard, or a desktop browser): "/" searches, Escape goes back from a page
+  document.addEventListener('keydown', ev => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    if (ev.key === '/' && !typing && vault.unlocked && !$('v_main').classList.contains('hidden') && !ordering) { ev.preventDefault(); $('search').focus(); }
+    else if (ev.key === 'Escape' && !$('v_sheet').classList.contains('hidden')) { ev.preventDefault(); back(); }
+    else if (ev.key === 'Escape' && typing && document.activeElement === $('search') && filter) { filter = ''; $('search').value = ''; renderList(); }
+  });
   for (const ev of ['pointerdown', 'keydown', 'scroll', 'touchstart']) addEventListener(ev, () => locker.touch(), { passive: true, capture: true });
   document.addEventListener('visibilitychange', () => { if (locker.visibility(document.visibilityState) === false && document.visibilityState === 'visible' && vault.unlocked) tick(true); });
   addEventListener('pagehide', () => { if (vault.unlocked && locker.hidden) lockNow(null); });

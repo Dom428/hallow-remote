@@ -17,11 +17,14 @@ const b32 = e => (e.secretFormat === 'base64' ? base32Encode(b64ToBytes(e.secret
 export function otpauthList(entries) { return entries.map(toOtpauth).join('\n') + '\n'; }
 
 // ---- Aegis
+// 1.3: groups go in as Aegis groups (version 3: a list of { uuid, name }, each entry naming its group's uuid)
 export function aegisDb(entries) {
+  const gid = {}, groups = [];
+  for (const e of entries) if (e.group && !gid[e.group]) { gid[e.group] = uuid(); groups.push({ uuid: gid[e.group], name: e.group }); }
   return {
-    version: 3, groups: [],
+    version: 3, groups,
     entries: entries.map(e => ({
-      type: e.type, uuid: uuid(), name: e.label || '', issuer: e.issuer || '', note: e.notes || '', favorite: !!e.fav, icon: null, groups: [],
+      type: e.type, uuid: uuid(), name: e.label || '', issuer: e.issuer || '', note: e.notes || '', favorite: !!e.fav, icon: null, groups: e.group ? [gid[e.group]] : [],
       info: e.type === 'hotp' ? { secret: b32(e), algo: e.algo, digits: e.digits, counter: e.counter || 0 } : { secret: b32(e), algo: e.type === 'steam' ? 'SHA1' : e.algo, digits: e.type === 'steam' ? 5 : e.digits, period: e.period || 30 },
     })),
   };
@@ -47,7 +50,8 @@ export async function aegisExport(entries, password, n = 32768) {
 }
 
 // ---- Google Authenticator transfer codes
-function pbVarint(n) { const o = []; let v = BigInt(n); do { let b = Number(v & 127n); v >>= 7n; if (v) b |= 128; o.push(b); } while (v); return o; }
+function pbVarint(n) { const o = []; let v = BigInt.asUintN(64, BigInt(n));   // negative int32s go out as 10 bytes, as Google writes them
+  do { let b = Number(v & 127n); v >>= 7n; if (v) b |= 128; o.push(b); } while (v); return o; }
 const pbBytes = (f, b) => [...pbVarint((f << 3) | 2), ...pbVarint(b.length), ...b];
 const pbInt = (f, v) => [...pbVarint(f << 3), ...pbVarint(v)];
 // which accounts Google Authenticator can take: 30-second TOTP or HOTP, 6 or 8 digits (no Steam, no 60 s periods, no 7 digits)

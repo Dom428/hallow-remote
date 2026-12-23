@@ -24,34 +24,72 @@ function pbRead(bytes) {
 export function parseGoogleMigration(uri) {
   let u; try { u = new URL(String(uri).trim()); } catch (x) { throw new Error('That isn\'t a Google Authenticator export code'); }
   if (u.protocol !== 'otpauth-migration:') throw new Error('That isn\'t a Google Authenticator export code');
-  const data = u.searchParams.get('data'); if (!data) throw new Error('The export code has no data in it');
+  // 1.3: data read from the link as written - URLSearchParams would turn an unescaped "+" of the base64 into a space
+  const m = /[?&]data=([^&#\s]*)/.exec(String(uri).trim()); let data = null;
+  if (m) { try { data = decodeURIComponent(m[1]); } catch (x) { data = m[1]; } }
+  if (!data) throw new Error('The export code has no data in it');
   let fields; try { fields = pbRead(b64ToBytes(data)); } catch (x) { throw new Error('The export code is damaged (' + x.message + ')'); }
   const entries = [], skipped = []; const batch = { index: 0, size: 1, id: 0 };
   for (const fl of fields) {
     if (fl.f === 1 && fl.b) {
       const p = { secret: null, name: '', issuer: '', algo: 0, digits: 0, type: 0, counter: 0 };
-      for (const x of pbRead(fl.b)) {
+      let inner; try { inner = pbRead(fl.b); } catch (x) { throw new Error('The export code is damaged (' + x.message + ')'); }
+      for (const x of inner) {
         if (x.f === 1) p.secret = x.b; else if (x.f === 2) p.name = dec.decode(x.b); else if (x.f === 3) p.issuer = dec.decode(x.b);
-        else if (x.f === 4) p.algo = Number(x.v); else if (x.f === 5) p.digits = Number(x.v); else if (x.f === 6) p.type = Number(x.v); else if (x.f === 7) p.counter = Number(x.v);
+        else if (x.f === 4) p.algo = Number(x.v); else if (x.f === 5) p.digits = Number(x.v); else if (x.f === 6) p.type = Number(x.v); else if (x.f === 7) p.counter = Number(BigInt.asIntN(64, x.v));
       }
       let label = p.name, issuer = p.issuer; const c = label.indexOf(':');
       if (c >= 0) { if (!issuer) issuer = label.slice(0, c).trim(); label = label.slice(c + 1).trim(); }
       if (p.algo === 4) { skipped.push((issuer || label) + ' (MD5 codes aren\'t supported)'); continue; }
       const e = { type: p.type === 1 ? 'hotp' : 'totp', issuer, label, secret: p.secret ? base32Encode(p.secret) : '', algo: ['SHA1', 'SHA1', 'SHA256', 'SHA512'][p.algo] || 'SHA1', digits: p.digits === 2 ? 8 : 6, period: 30, counter: p.counter, source: 'google' };
       const err = normalize(e); if (err) skipped.push((issuer || label) + ' (' + err + ')'); else entries.push(e);
-    } else if (fl.f === 3) batch.size = Number(fl.v); else if (fl.f === 4) batch.index = Number(fl.v); else if (fl.f === 5) batch.id = Number(fl.v);
+    } else if (fl.f === 3) batch.size = Number(fl.v); else if (fl.f === 4) batch.index = Number(fl.v); else if (fl.f === 5) batch.id = Number(BigInt.asIntN(32, fl.v));   // int32 (often negative: 10 bytes on the wire)
   }
   return { entries, skipped, batch };
 }
 
+// 1.3: every Google export link in a text (pasted from a QR scanner, a note, several in a row) -> [{ entries, skipped, batch } or { error }]
+export function googleLinks(text) {
+  const found = String(text || '').match(/otpauth-migration:\/\/[^\s"'<>]+/gi) || [];
+  return found.map(l => { try { return parseGoogleMigration(l); } catch (x) { return { error: x.message }; } });
+}
+// 1.3: Google shows big exports as several QR codes ("1 of 3"). This collects them in any order, from the camera, screenshots or pasted
+// links, ignores a code read twice, and keeps separate exports (another batch id) apart.
+export class GoogleCollector {
+  constructor() { this.batches = new Map(); }
+  // returns 'new', 'again' (that code was already read) or 'bad'
+  add(r) {
+    if (!r || r.error || !r.batch) return 'bad';
+    const b = r.batch, size = Math.max(1, Math.min(1000, b.size || 1)), index = Math.max(0, b.index || 0);
+    let x = this.batches.get(b.id); if (!x) { x = { id: b.id, size, parts: new Map() }; this.batches.set(b.id, x); }
+    x.size = Math.max(x.size, size, index + 1);
+    if (x.parts.has(index)) return 'again';
+    x.parts.set(index, { entries: r.entries || [], skipped: r.skipped || [] }); return 'new';
+  }
+  get count() { let n = 0; for (const x of this.batches.values()) n += x.parts.size; return n; }
+  get total() { let n = 0; for (const x of this.batches.values()) n += x.size; return n; }
+  get complete() { return this.batches.size > 0 && [...this.batches.values()].every(x => x.parts.size >= x.size); }
+  // the codes still missing, counted from 1 like Google does
+  missing() { const out = []; for (const x of this.batches.values()) for (let i = 0; i < x.size; i++) if (!x.parts.has(i)) out.push(i + 1); return out; }
+  // everything read so far, in Google's order
+  result() {
+    const entries = [], skipped = [];
+    for (const x of this.batches.values()) for (const i of [...x.parts.keys()].sort((a, b) => a - b)) { entries.push(...x.parts.get(i).entries); skipped.push(...x.parts.get(i).skipped); }
+    return { entries, skipped };
+  }
+  progress() { const n = this.count, t = this.total; return n + ' of ' + t + (t === 1 ? ' code' : ' codes') + ' read'; }
+}
+
 // ---- Aegis (https://github.com/beemdevelopment/Aegis/blob/master/docs/vault.md)
 function aegisEntries(db) {
-  const entries = [], skipped = [];
+  const entries = [], skipped = [], gname = {};
+  for (const g of (db && Array.isArray(db.groups) ? db.groups : [])) if (g && g.uuid && g.name) gname[g.uuid] = String(g.name);
   for (const a of (db && db.entries) || []) {
     const i = a.info || {}, t = String(a.type || '').toLowerCase();
     if (!['totp', 'hotp', 'steam'].includes(t)) { skipped.push((a.issuer || a.name || '?') + ' (' + t + ' codes aren\'t supported)'); continue; }
     const e = { type: t, issuer: a.issuer || '', label: a.name || '', secret: i.secret || '', algo: i.algo || 'SHA1', digits: i.digits || 6, period: i.period || 30, counter: i.counter || 0, fav: !!a.favorite, source: 'aegis' };
     if (a.note) e.notes = String(a.note).slice(0, 4000);   // 1.1: Aegis' note (this app's per-account notes)
+    const grp = Array.isArray(a.groups) && a.groups.length ? gname[a.groups[0]] : a.group; if (grp) e.group = String(grp).slice(0, 30);   // 1.3
     const err = normalize(e); if (err) skipped.push((e.issuer || e.label) + ' (' + err + ')'); else entries.push(e);
   }
   return { entries, skipped };
@@ -80,30 +118,37 @@ export async function parseAegis(j, password) {
 
 // ---- 2FAS ("services"; the encrypted kind is "servicesEncrypted": base64 ciphertext : salt : iv, PBKDF2-SHA256 10,000 rounds, AES-GCM)
 export function is2fas(j) { return j && (Array.isArray(j.services) || typeof j.servicesEncrypted === 'string') && j.schemaVersion !== undefined; }
-function twofasEntries(list) {
-  const entries = [], skipped = [];
+function twofasEntries(list, groups) {
+  const entries = [], skipped = [], gname = {};
+  for (const g of Array.isArray(groups) ? groups : []) if (g && g.id && g.name) gname[g.id] = String(g.name);
   for (const s of list || []) {
     const o = s.otp || {}, t = String(o.tokenType || 'TOTP').toLowerCase();
     if (!['totp', 'hotp', 'steam'].includes(t)) { skipped.push((s.name || '?') + ' (' + t + ' codes aren\'t supported)'); continue; }
     const e = { type: t, issuer: o.issuer || s.name || '', label: o.account || o.label || '', secret: s.secret || '', algo: o.algorithm || 'SHA1', digits: o.digits || 6, period: o.period || 30, counter: o.counter || 0, source: '2fas' };
+    if (s.groupId && gname[s.groupId]) e.group = gname[s.groupId].slice(0, 30);   // 1.3
     const err = normalize(e); if (err) skipped.push((e.issuer || e.label) + ' (' + err + ')'); else entries.push(e);
   }
   return { entries, skipped };
 }
 export async function parse2fas(j, password) {
-  if (!j.servicesEncrypted || (Array.isArray(j.services) && j.services.length)) return twofasEntries(j.services);
+  if (!j.servicesEncrypted || (Array.isArray(j.services) && j.services.length)) return twofasEntries(j.services, j.groups);
   const [c, s, iv] = j.servicesEncrypted.split(':').map(b64ToBytes);
   if (!c || !s || !iv) throw new Error('This 2FAS file looks damaged');
   const base = await subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
   const key = await subtle.deriveKey({ name: 'PBKDF2', salt: s, iterations: 10000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   let plain; try { plain = await subtle.decrypt({ name: 'AES-GCM', iv }, key, c); } catch (x) { throw new Error('Wrong 2FAS password'); }
-  return twofasEntries(JSON.parse(dec.decode(plain)));
+  return twofasEntries(JSON.parse(dec.decode(plain)), j.groups);
 }
 
 // ---- any text or file the user gives: otpauth links, a Google export code, Aegis / 2FAS JSON. needsPassword = ask, then call again.
 export async function parseAny(text, password) {
   const t = String(text || '').trim();
-  if (/^otpauth-migration:/i.test(t)) { const r = parseGoogleMigration(t); return { kind: 'google', entries: r.entries, skipped: r.skipped, batch: r.batch }; }
+  // 1.3: one or more Google export links anywhere in the text (parts = each code read; the first one's fields stay for older callers)
+  if (/otpauth-migration:\/\//i.test(t)) {
+    const all = googleLinks(t), parts = all.filter(x => !x.error), errors = all.filter(x => x.error).map(x => x.error);
+    if (!parts.length) throw new Error(errors[0] || 'That isn\'t a Google Authenticator export code');
+    return { kind: 'google', parts, errors, entries: parts[0].entries, skipped: parts[0].skipped, batch: parts[0].batch };
+  }
   if (t.startsWith('{')) {
     let j; try { j = JSON.parse(t); } catch (x) { throw new Error('That file isn\'t valid JSON'); }
     if (isAegis(j)) { if (aegisEncrypted(j) && password == null) return { kind: 'aegis', needsPassword: true }; const r = await parseAegis(j, password); return { kind: 'aegis', entries: r.entries, skipped: r.skipped }; }

@@ -164,3 +164,12 @@ export function copiedText(name, st) {
   if (st.startsIn > 0) return 'Next ' + name + ' code copied - it works in ' + st.startsIn + ' s';
   return 'Copied ' + name + ' code - changes in ' + st.left + ' s';
 }
+
+// ---- 1.3: a short buzz when a code is copied (Settings > Vibrate when a code is copied; on by default). nav = navigator (the tests pass a
+// stand-in). Browsers without navigator.vibrate (iPhone Safari) simply don't buzz. "next" (Copy next / the new code) buzzes twice.
+export const COPY_BUZZ = 30, NEXT_BUZZ = [20, 60, 20];
+export const canVibrate = nav => !!nav && typeof nav.vibrate === 'function';
+export function copyBuzz(settings, nav, next) {
+  if (!settings || settings.vibrate === false || !canVibrate(nav)) return false;
+  try { return nav.vibrate(next ? NEXT_BUZZ : COPY_BUZZ) !== false; } catch (x) { return false; }
+}

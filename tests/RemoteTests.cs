@@ -56,7 +56,7 @@ namespace HallowRemote.Tests
             Ok(!Server.PcStale(0) && !Server.PcStale(Server.PcStaleMinutes) && Server.PcStale(Server.PcStaleMinutes + 1) && Server.PcStale(null), "1.39 stale: over " + Server.PcStaleMinutes + " minutes, or never checked");
             Ok(Server.ThreatNotice(1, "Trojan:Win32/Wacatac.B!ml") == "Microsoft Defender found Trojan:Win32/Wacatac.B!ml - see Hallow Guard on your PC", "1.39 notice: one new threat by name");
             Ok(Server.ThreatNotice(1, null) == "Microsoft Defender found a threat - see Hallow Guard on your PC" && Server.ThreatNotice(2, "X") == "Microsoft Defender found threats - see Hallow Guard on your PC", "1.39 notice: as before without a name, or with more than one");
-            Ok(Program.Version == "1.40", "version 1.40");
+            Ok(Program.Version == "1.41", "version 1.41");
         }
 
         // made-up Hallow Guard (1.13 with recentThreats, or 1.12 without) and Hallow Assist (1.10+ pcs) on the ".test" pipes
