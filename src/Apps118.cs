@@ -127,10 +127,12 @@ namespace HallowRemote
                 Func<object, Dictionary<string, object>> part = p => { var d = p as Dictionary<string, object>; return d == null ? null : new Dictionary<string, object> { { "down", NumOrNull(Get(d, "down"), 0) }, { "up", NumOrNull(Get(d, "up"), 0) }, { "ratio", NumOrNull(Get(d, "ratio"), 3) } }; };
                 stats = new Dictionary<string, object> { { "session", part(Get(st, "session")) }, { "allTime", part(Get(st, "allTime")) }, { "torrents", IntOrNull(Get(st, "torrents")) }, { "downloading", IntOrNull(Get(st, "downloading")) }, { "seeding", IntOrNull(Get(st, "seeding")) } };
             }
-            return js.Serialize(new Dictionary<string, object> { { "ok", true }, { "running", true }, { "version", Short(ver, 16) }, { "canSearch", VerAtLeast(ver, 1, 3) },
+            var o = new Dictionary<string, object> { { "ok", true }, { "running", true }, { "version", Short(ver, 16) }, { "canSearch", VerAtLeast(ver, 1, 3) },
                 { "vpnLocked", Flag(l, "vpnLocked") }, { "held", OneOf(Get(l, "held"), "vpn", "game") }, { "game", Short(Get(l, "game") as string, 60) },
                 { "down", NumOrNull(Get(l, "downBps"), 0) ?? 0 }, { "up", NumOrNull(Get(l, "upBps"), 0) ?? 0 }, { "torrents", list }, { "stats", stats },
-                { "vpn", Installed("VPN") }, { "categories", TorCategories(ver) ?? new List<string> { "Movies", "TV", "Music", "Games", "Other" } }, { "realCategories", VerAtLeast(ver, 1, 8) } });
+                { "vpn", Installed("VPN") }, { "categories", TorCategories(ver) ?? new List<string> { "Movies", "TV", "Music", "Games", "Other" } }, { "realCategories", VerAtLeast(ver, 1, 8) } };
+            TorSlow(l, o, () => TorPipe("slow status", 3000));   // v1.45: slow mode (Torrents 1.19; Switch145.cs)
+            return js.Serialize(o);
         }
 
         // ---- Gear: battery per device (never the Bluetooth key in "alert")
@@ -314,12 +316,12 @@ namespace HallowRemote
             switch (app)
             {
                 case "vpn": return d == "fastest" || d == "gaming" || d == "disconnect" ? "vpn" : null;
-                case "tor": return d == "pause" || d == "resume" ? "tor:one" : d == "pauseall" || d == "resumeall" ? "tor:all" : d == "add" || d == "searchadd" ? "tor:add" : d == "search" ? "tor:search" : d == "remove" ? "tor:remove" : null;   // v1.27: + remove
+                case "tor": return d == "pause" || d == "resume" ? "tor:one" : d == "pauseall" || d == "resumeall" ? "tor:all" : d == "add" || d == "searchadd" ? "tor:add" : d == "search" ? "tor:search" : d == "remove" ? "tor:remove" : d == "slow" ? "tor:slow" : null;   // v1.27: + remove; v1.45: + slow (Hallow Torrents 1.19)
                 case "home": return d == "feed" ? "home:feed" : null;
                 case "fin": return d == "lock" ? "fin" : null;
                 case "gear": return d == "refresh" ? "gear:refresh" : null;   // v1.20
                 case "clock": return d == "sleep" || d == "sleepcancel" ? "clock:sleep" : null;   // v1.42
-                case "mixer": return d == "hush" ? "mixer:hush" : null;   // v1.44: Hush (Hallow Mixer 3.31)
+                case "mixer": return d == "hush" ? "mixer:hush" : d == "duck" ? "mixer:duck" : null;   // v1.44: Hush (Hallow Mixer 3.31); v1.45: duck (3.32)
             }
             return null;
         }
@@ -329,7 +331,7 @@ namespace HallowRemote
             string app, d; p.TryGetValue("app", out app); p.TryGetValue("do", out d);
             var kind = ActKind(app, d); if (kind == null) return R(false, "Not allowed");
             // checks that refuse before anything is sent (and before the rate limit counts it)
-            Dictionary<string, object> pre = app == "clock" ? ClockActCheck(d, p) : app == "mixer" ? (HushLine(Arg(p, "on")) == null ? R(false, "Say on, off or toggle") : null) : ActCheck(app, d, p); if (pre != null) return pre;   // v1.44: Hush checks its on= only   // v1.42: Clock's checks need the Phone app switches
+            Dictionary<string, object> pre = app == "clock" ? ClockActCheck(d, p) : app == "mixer" && d == "duck" ? (OnOff(Arg(p, "on")) == null ? R(false, "Say on or off") : null) : app == "mixer" ? (HushLine(Arg(p, "on")) == null ? R(false, "Say on, off or toggle") : null) : ActCheck(app, d, p); if (pre != null) return pre;   // v1.44: Hush checks its on= only   // v1.42: Clock's checks need the Phone app switches
             var lim = RateLimited(kind); if (lim != null) { status = 429; return R(false, lim); }
             try { return ActRun(app, d, p); } catch { return R(false, "That didn't work"); }
         }
@@ -347,6 +349,7 @@ namespace HallowRemote
             if (app == "tor")
             {
                 string id, cat, sid; p.TryGetValue("id", out id); p.TryGetValue("cat", out cat); p.TryGetValue("sid", out sid);
+                if (d == "slow") return OnOff(Arg(p, "on")) == null ? R(false, "Say on or off") : null;   // v1.45
                 if ((d == "search" || d == "searchadd") && !string.IsNullOrEmpty(sid) && !SidRx.IsMatch(sid)) return R(false, "Reload the page and try again");
                 if ((d == "pause" || d == "resume" || d == "remove") && (id == null || !Regex.IsMatch(id, "^[0-9a-f]{16}$"))) return d == "remove" ? TorFail("Not one of your torrents") : R(false, "Not one of your torrents");
                 if (d == "remove") { string fs; p.TryGetValue("files", out fs); if (!string.IsNullOrEmpty(fs) && fs != "0" && fs != "1") return TorFail("files must be 0 or 1"); }   // v1.27
@@ -373,7 +376,7 @@ namespace HallowRemote
             string err;
             if (app == "gear") return GearRefresh();
             if (app == "clock") return ClockRun(d, p);   // v1.42
-            if (app == "mixer") return Hush(Arg(p, "on"));   // v1.44 (Family144.cs)
+            if (app == "mixer") return d == "duck" ? Duck(OnOff(Arg(p, "on"))) : Hush(Arg(p, "on"));   // v1.44 (Family144.cs), v1.45 duck (Switch145.cs)
             if (app == "fin")
             {
                 err = Family.Error(Family.Send("Financials", "lock", 6000), "Hallow Financials isn't running");
@@ -412,6 +415,7 @@ namespace HallowRemote
                 if (Log != null) Log("VPN connecting"); return R(true, d == "gaming" ? "Connecting to the best server for gaming" : "Connecting to the fastest server");
             }
             // torrents
+            if (d == "slow") return Slow(OnOff(Arg(p, "on")));   // v1.45 (Switch145.cs)
             var pong = Family.Send("Torrents", "ping", 1500); if (pong == null) return R(false, "Hallow Torrents isn't running");
             string ver = null; try { ver = Get(js.Deserialize<Dictionary<string, object>>(pong.Substring(3)), "version") as string; } catch { }
             if (!VerAtLeast(ver, 1, 4)) return R(false, "Update Hallow Torrents to 1.4 or newer for this");

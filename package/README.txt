@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.45
+- With Hallow Mixer 3.32: a switch on your phone for turning game, music and media down when someone talks.
+- With Hallow Torrents 1.19: a Slow mode switch on the Torrents tab, with its download and upload limits.
+- The Mixer card fits narrow phones: "Muted" buttons no longer run past its edge.
+- Hallow Remote for Android 1.21 has both switches too.
+
 WHAT'S NEW IN 1.44
 - With Hallow Mixer 3.31: Hush from your phone - mutes everything but Chat, and Bring sound back turns on only what
   Hush muted. Also a My buttons action.

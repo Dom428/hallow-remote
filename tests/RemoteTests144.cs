@@ -51,16 +51,18 @@ namespace HallowRemote.Tests
             Ok(Server.ClipsLibrary(new Dictionary<string, object> { { "clips", new System.Collections.ArrayList() } }) == null && Server.ClipsLibrary(new Dictionary<string, object> { { "library", new Dictionary<string, object> { { "clips", "many" } } } }) == null, "1.44 clips: an older Clips (or junk) - no library");
         }
 
-        // ---- the made-up apps: Mixer ("none" = no pipe answer to hush, "old" = 3.30, "new" = 3.31), Vault and Clips
-        static volatile string mixerMode = "new"; static volatile bool fakeHushed;
+        // ---- the made-up apps: Mixer ("old" = 3.30, "hush" = 3.31, "new" = 3.32 with 1.45's duck), Vault and Clips
+        static volatile string mixerMode = "new"; static volatile bool fakeHushed, fakeDuck = true;
+        static string MixerVer { get { return mixerMode == "old" ? "3.30" : mixerMode == "hush" ? "3.31" : "3.32"; } }
         static readonly List<string> mixerLines = new List<string>();
         static TcpListener mixerHttp;
         static string MixerState()
         {
-            var d = new Dictionary<string, object> { { "version", mixerMode == "old" ? "3.30" : "3.31" }, { "mic", new Dictionary<string, object> { { "muted", false }, { "level", 70 } } },
+            var d = new Dictionary<string, object> { { "version", MixerVer }, { "mic", new Dictionary<string, object> { { "muted", false }, { "level", 70 } } },
                 { "channels", new[] { "game", "chat", "music", "media", "other" }.Select(c => (object)new Dictionary<string, object> { { "id", c }, { "name", c == "other" ? "System & other" : char.ToUpper(c[0]) + c.Substring(1) }, { "volume", 60 }, { "muted", fakeHushed && c != "chat" } }).ToList() },
                 { "presets", new List<object>() } };
             if (mixerMode != "old") { d["hushed"] = fakeHushed; d["hushedChannels"] = fakeHushed ? new List<object> { "game", "music", "media", "other" } : new List<object>(); }
+            if (mixerMode == "new") { d["duckOnChat"] = fakeDuck; d["duckAmount"] = 50; }
             return js.Serialize(d);
         }
         static void FakeApps144()
@@ -96,7 +98,8 @@ namespace HallowRemote.Tests
             Family.Serve("Mixer", l =>
             {
                 lock (mixerLines) mixerLines.Add(l);
-                if (l == "ping") return "ok {\"app\":\"Mixer\",\"version\":\"" + (mixerMode == "old" ? "3.30" : "3.31") + "\"}";
+                if (l == "ping") return "ok {\"app\":\"Mixer\",\"version\":\"" + MixerVer + "\"}";
+                if (mixerMode == "new" && (l == "duck on" || l == "duck off" || l == "duck" || l == "duck status")) { if (l == "duck on") fakeDuck = true; if (l == "duck off") fakeDuck = false; return "ok " + js.Serialize(D("duckOnChat", fakeDuck, "duckAmount", 50)); }
                 if (!l.StartsWith("hush") || mixerMode == "old") return "error unknown command";
                 var a = l.Length > 4 ? l.Substring(4).Trim() : "";
                 var want = a == "on" ? true : a == "off" ? false : !fakeHushed;

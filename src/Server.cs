@@ -674,7 +674,7 @@ namespace HallowRemote
             var o = new Dictionary<string, object> {
                 { "pc", Environment.MachineName },
                 { "stats", new Dictionary<string, object> { { "cpu", Math.Round(cpu) }, { "gpu", Math.Round(gpu) }, { "gpuTemp", Math.Round(gpuTemp) }, { "ramUsed", Math.Round(used, 1) }, { "ramTotal", Math.Round(total) } } },
-                { "mixer", MixerHush(Mixer("/state")) },   // v1.44: hushed / hushedChannels checked, canHush (Mixer 3.31)
+                { "mixer", MixerDuck(MixerHush(Mixer("/state"))) },   // v1.44: hushed / hushedChannels checked, canHush (Mixer 3.31); v1.45: duckOnChat / duckAmount, canDuck (Mixer 3.32)
                 { "hub", hub != null }, { "games", games },
                 { "session", SessionOn() },
                 { "clips", Clips() }, { "vault", Vault() }, { "overlay", Overlay() },

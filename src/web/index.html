@@ -17,13 +17,16 @@ h1{margin:0;font-size:20px;color:var(--accent-text);letter-spacing:.5px}h1 span{
 h2{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin:24px 4px 8px}
 .card{background:var(--panel);border-radius:10px;padding:16px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+/* v1.45: an on / off switch (a 52 x 44 tap area around the track), and Mixer rows that fit narrow phones - sliders shrink, an app's Mute and Move go on their own line */
+.swr{display:flex;align-items:center;gap:12px}.swr>div{flex:1;min-width:0}
+.sw{flex:none;width:52px;height:44px;padding:9px 0;border:0;background:none}.sw i{display:block;position:relative;height:26px;border-radius:13px;background:var(--muted)}.sw i:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--panel);transition:left .15s}.sw[aria-checked=true] i{background:var(--accent-text)}.sw[aria-checked=true] i:after{left:29px}
 .stat{background:var(--panel);border-radius:10px;padding:10px 8px;text-align:center}.stat b{display:block;font-size:19px}.stat small{color:var(--muted);font-size:12px}
 .warn{color:var(--warn-text)}.bad{color:var(--red)}
 .mic{display:block;width:100%;margin-top:12px;border:0;border-radius:10px;padding:16px;font-size:17px;font-weight:600;background:var(--btn);color:var(--text)}
 .mic.on{background:var(--redfill);color:#fff}
 .row{display:flex;align-items:center;gap:10px;margin:10px 0}
 .row .n{width:86px;font-weight:600}.row .p{width:44px;text-align:right;color:var(--muted);font-size:13px}
-input[type=range]{flex:1;accent-color:var(--c,var(--accent));height:28px}:root.light input[type=range]{accent-color:var(--c,var(--accent-text))}
+input[type=range]{flex:1;min-width:0;accent-color:var(--c,var(--accent));height:28px}:root.light input[type=range]{accent-color:var(--c,var(--accent-text))}
 .btn{border:0;border-radius:8px;padding:9px 14px;background:var(--btn);color:var(--text);font-weight:600;font-size:14px}
 .btn.m{min-width:64px}.btn.on{background:var(--redfill);color:#fff}.btn.go{background:var(--accent);color:var(--on-accent)}
 /* v1.22 (Hallow Hub 2.28 look): one accent action per screen; the rest quiet - ghost (no fill), sel (a choice that's on: filled with the text colour), warnt (red text) */
@@ -73,6 +76,8 @@ button.dc{font:inherit;color:inherit;text-align:left;width:100%;border:0}.dc.mic
 .pcr{display:flex;align-items:center;gap:8px;margin:8px 0}.pcr b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.pcr .btn{min-height:44px;font-size:14px;flex:0 0 auto}.pcn{flex:1;min-width:0;display:flex;flex-direction:column}.pcn small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thr{margin:8px 0;padding-top:8px;border-top:1px solid var(--line2)}.thn{overflow-wrap:anywhere}
 .apr{display:flex;align-items:center;gap:8px;margin:2px 0 8px 14px;font-size:13px}.apr .an{width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}.apr input[type=range]{height:24px}.apr .btn{min-height:36px;padding:6px 10px;font-size:13px}
 .apr select{background:var(--btn);color:var(--text);border:0;border-radius:8px;padding:7px 4px;font-size:13px;max-width:84px}
+@media(max-width:400px){.row{gap:8px}.row .n{width:60px}.row .p{width:40px}.row .btn.m{padding:9px 8px;min-width:62px}
+.apr{flex-wrap:wrap}.apr input[type=range]{flex:1 1 calc(100% - 130px)}.apr .btn{margin-left:auto}}
 .warn{color:var(--warn-text)}.good{color:var(--good-text)}.kv{display:flex;justify-content:space-between;margin:6px 0}.kv span{color:var(--muted)}
 .pill{display:inline-block;background:var(--pill-bg);color:var(--pill-fg);font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
 #notes{position:fixed;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;z-index:7;display:flex;flex-direction:column;gap:8px;pointer-events:none}
@@ -203,6 +208,13 @@ function appRows(mx, ch) {
 function appDo(i, q) { var a = mxApps[i]; if (!a) return; act('a=app&key=' + encodeURIComponent(a.key) + '&' + q); }
 function appVol(i, v) { var p = el('pa_' + i); if (p) p.textContent = v + '%'; clearTimeout(timers['a' + i]); timers['a' + i] = setTimeout(function () { appDo(i, 'v=' + v); }, 150); }
 function slide(ch, v) { el('p_' + ch).textContent = v + '%'; clearTimeout(timers[ch]); timers[ch] = setTimeout(function () { act('a=set&ch=' + ch + '&v=' + v, true); }, 150); }
+// v1.45: a switch row; js runs with the new state in "on" ('on' / 'off' - always what it should become, never "toggle")
+function swRow(id, title, sub, on, js) {
+  return '<div class="swr" id="' + id + '"><div><b id="' + id + '_t">' + esc(title) + '</b><div class="sub">' + esc(sub) + '</div></div>' +
+    '<button class="sw" role="switch" aria-checked="' + !!on + '" aria-labelledby="' + id + '_t" onclick="' + js.replace('$on', "'" + (on ? 'off' : 'on') + "'") + '"><i></i></button></div>';
+}
+function kbs(n) { return n >= 1000 && n % 100 == 0 ? n / 1000 + ' MB/s' : n + ' KB/s'; }   // as Hallow Torrents writes it
+function torSlow(on) { post({ app: 'tor', do: 'slow', on: on }).then(function () { torLast = ''; torPoll(); }); }
 function stat(label, v, unit, cls) { return '<div class="stat"><b class="' + (cls || '') + '">' + (v < 0 ? '-' : v + unit) + '</b><small>' + label + '</small></div>'; }
 function render(s) {
   var sp = el('splash'); if (sp && !sp.className) { sp.className = 'gone'; setTimeout(function () { sp.style.display = 'none'; }, 400); }   // v1.13
@@ -236,6 +248,7 @@ function render(s) {
       if (mx.spotifyAdMuted || mx.adsMutedToday) h += '<div class="note2" id="mx_ads">' + [mx.spotifyAdMuted ? '<span class="good">Spotify ad muted</span>' : '', mx.adsMutedToday ? num(mx.adsMutedToday) + (mx.adsMutedToday == 1 ? ' ad' : ' ads') + ' muted today' : ''].filter(Boolean).join(' &middot; ') + '</div>';   // v1.20: Hallow Mixer 3.27
       if (mx.canHush) h += '<div class="session" id="mx_hush" style="margin-top:10px"><div><b>' + (mx.hushed ? 'Hushed' : 'Hush') + '</b><div class="sub">' + (mx.hushed ? 'Everything but Chat is muted' : 'Mute everything but Chat') + '</div></div>' +
         '<button class="btn' + (mx.hushed ? ' on' : '') + '" style="white-space:nowrap;flex:none;margin-left:10px" onclick="act(\'a=hush&on=' + (mx.hushed ? 'off' : 'on') + '\')">' + (mx.hushed ? 'Bring sound back' : 'Hush') + '</button></div>';   // v1.44: Hallow Mixer 3.31
+      if (mx.canDuck) h += '<div style="margin-top:10px">' + swRow('mx_duck', 'Turn game, music and media down when someone talks', mx.duckOnChat ? (mx.duckAmount ? 'Down ' + mx.duckAmount + '% while they talk' : 'Down while they talk') : 'Off - the sound stays up', mx.duckOnChat, "post({app:'mixer',do:'duck',on:$on})") + '</div>';   // v1.45: Hallow Mixer 3.32
       h += '</div>';
       if (mx.presets && mx.presets.length) h += '<h2>Presets</h2><div class="chips">' + mx.presets.map(function (p) { return '<button class="btn" onclick="act(\'a=preset&name=' + encodeURIComponent(p) + '\')">' + esc(p) + '</button>'; }).join('') + '</div>';
       el('mixer').innerHTML = h;
@@ -1093,6 +1106,7 @@ function torRender() {
     hd += '<div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><b>' + fmtS(j.down) + '</b><small>Down</small></div><div class="stat"><b>' + fmtS(j.up) + '</b><small>Up</small></div><div class="stat"><b>' + j.torrents.length + '</b><small>Torrents</small></div></div>';
     if (st.session || st.allTime) hd += '<div class="src">' + (st.session ? 'This session: ' + fmtB(st.session.down) + ' down, ' + fmtB(st.session.up) + ' up' : '') + (st.allTime && st.allTime.ratio != null ? ' - ratio ' + st.allTime.ratio.toFixed(2) + ' all time' : '') + '</div>';
     hd += '<div class="dbtns" style="margin:10px 0 0"><button class="btn" id="tor_pauseall" onclick="post({app:\'tor\',do:\'pauseall\'})">Pause all</button><button class="btn" id="tor_resumeall" onclick="post({app:\'tor\',do:\'resumeall\'})">Resume all</button></div>';
+    if (j.canSlow) hd += '<div class="card" style="margin-top:10px">' + swRow('tor_slow', 'Slow mode', j.slowDownKBps && j.slowUpKBps ? 'Downloads at most ' + kbs(j.slowDownKBps) + ', uploads ' + kbs(j.slowUpKBps) : 'Lower download and upload limits', j.slowMode, 'torSlow($on)') + '</div>';   // v1.45: Hallow Torrents 1.19
     l = '<h2>Transfers</h2><div class="card">' + (j.torrents.length ? j.torrents.map(function (t) {
       var pct = Math.floor((t.progress || 0) * 1000) / 10, info = [t.state, pct + '%'];
       if (!t.complete && t.down) info.push('\u2193 ' + fmtS(t.down)); if (t.up) info.push('\u2191 ' + fmtS(t.up)); if (t.eta != null && !t.complete && t.down) info.push(fmtEta(t.eta));
