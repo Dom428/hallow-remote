@@ -93,7 +93,7 @@ button.dc{font:inherit;color:inherit;text-align:left;width:100%;border:0}.dc.mic
 .note2{color:var(--muted);font-size:12px;margin-top:8px}
 .gd{display:flex;justify-content:space-between;gap:8px;padding:6px 0;font-size:14px}.gd b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gd span{white-space:nowrap}
 .tbar{height:6px;background:var(--btn);border-radius:4px;overflow:hidden;margin:6px 0 4px}.tbar i{display:block;height:100%;background:var(--accent-text)}
-.tr{padding:10px 0}.tr .tn{font-weight:600;font-size:14px;overflow-wrap:anywhere}.tr .tl{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr .tl .sub{flex:1;min-width:0}.tr .btn{min-height:40px;flex:0 0 auto}
+.tr{padding:10px 0}.tr .tn{font-weight:600;font-size:14px;overflow-wrap:anywhere}.tr .tl{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr .tl .sub{flex:1;min-width:0}.tl.two{flex-wrap:wrap}.tl.two .sub{flex:1 1 200px}.tr .btn{min-height:40px;flex:0 0 auto}
 .tr.dim .tn{color:var(--muted)}
 textarea.in,input.in{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:9px;font:inherit}
 .frm{display:flex;gap:8px;margin-top:8px}.frm .btn{flex:0 0 auto}
@@ -215,6 +215,8 @@ function swRow(id, title, sub, on, js) {
 }
 function kbs(n) { return n >= 1000 && n % 100 == 0 ? n / 1000 + ' MB/s' : n + ' KB/s'; }   // as Hallow Torrents writes it
 function torSlow(on) { post({ app: 'tor', do: 'slow', on: on }).then(function () { torLast = ''; torPoll(); }); }
+// v1.46: Start now for one that waits in the queue (Hallow Torrents 1.19), and back again; on = always what it should become
+function torNow(t) { if (t.complete || t.paused || typeof t.forced != 'boolean' || !(t.forced || t.status == 'queued')) return ''; return '<button class="btn" data-now="' + (t.forced ? 'off' : 'on') + '" onclick="post({app:\'tor\',do:\'force\',id:\'' + esc(t.id) + '\',on:\'' + (t.forced ? 'off' : 'on') + '\'}).then(function () { torLast = \'\'; torPoll(); })">' + (t.forced ? 'Back in queue' : 'Start now') + '</button>'; }
 function stat(label, v, unit, cls) { return '<div class="stat"><b class="' + (cls || '') + '">' + (v < 0 ? '-' : v + unit) + '</b><small>' + label + '</small></div>'; }
 function render(s) {
   var sp = el('splash'); if (sp && !sp.className) { sp.className = 'gone'; setTimeout(function () { sp.style.display = 'none'; }, 400); }   // v1.13
@@ -1111,7 +1113,7 @@ function torRender() {
       var pct = Math.floor((t.progress || 0) * 1000) / 10, info = [t.state, pct + '%'];
       if (!t.complete && t.down) info.push('\u2193 ' + fmtS(t.down)); if (t.up) info.push('\u2191 ' + fmtS(t.up)); if (t.eta != null && !t.complete && t.down) info.push(fmtEta(t.eta));
       return '<div class="tr' + (t.paused ? ' dim' : '') + '" data-id="' + esc(t.id) + '"><div class="tn" title="' + esc(t.name || '') + '">' + esc(t.line || t.name || 'Torrent') + '</div><div class="tbar"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
-        '<div class="tl"><div class="sub">' + info.map(esc).join(' - ') + (t.category ? ' - ' + esc(t.category) : '') + (t.vpnLocked ? ' - <span class="warn">VPN locked</span>' : '') + (t.flagged ? '<br><span class="warn">Check before opening on the PC</span>' : '') + '</div>' +
+        '<div class="tl' + (torNow(t) ? ' two' : '') + '"><div class="sub">' + info.map(esc).join(' - ') + (t.category ? ' - ' + esc(t.category) : '') + (t.vpnLocked ? ' - <span class="warn">VPN locked</span>' : '') + (t.flagged ? '<br><span class="warn">Check before opening on the PC</span>' : '') + '</div>' + torNow(t) +
         '<button class="btn" onclick="post({app:\'tor\',do:\'' + (t.paused ? 'resume' : 'pause') + '\',id:\'' + esc(t.id) + '\'})">' + (t.paused ? 'Resume' : 'Pause') + '</button></div></div>';
     }).join('') : '<div class="sub">No torrents.</div>') + '</div>';
   }

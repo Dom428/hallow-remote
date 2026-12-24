@@ -103,9 +103,10 @@ namespace HallowRemote.Tests
                 if (l == "list")
                 {
                     var d = D("vpnLocked", false, "held", null, "downBps", 524288, "upBps", 20480, "count", 1, "torrents", new List<object> { D("hash", "aa11bb22cc33dd44ee55ff6600112233445566aa", "name", "Made.Up.Movie.ZQX.2024", "progress", 0.42, "downBps", 524288, "upBps", 20480, "state", "Downloading", "status", "downloading", "category", "Movies", "size", 1000000000, "eta", 1200, "seeds", 3, "peers", 1, "paused", false, "complete", false, "flagged", false, "vpnLocked", false) });
-                    if (nw) d["slowMode"] = fakeSlow; return "ok " + js.Serialize(d);
+                    if (nw) d["slowMode"] = fakeSlow; if (nw) ((Dictionary<string, object>)((List<object>)d["torrents"])[0])["forced"] = fakeForced; return "ok " + js.Serialize(d);
                 }
                 if (l == "categories") return "ok {\"categories\":[\"Movies\",\"TV\"]}";
+                if (nw && l.StartsWith("force ")) { fakeForced = l.EndsWith(" on"); return "ok " + js.Serialize(D("hash", ForceHash, "forced", fakeForced, "paused", false, "vpnLocked", false)); }
                 if (!nw || !l.StartsWith("slow ")) return "error unknown command";
                 if (l == "slow on") fakeSlow = true; else if (l == "slow off") fakeSlow = false; else if (l != "slow status") return "error usage: slow [on|off|toggle|status] (no argument = toggle)";
                 return "ok " + js.Serialize(D("slow", fakeSlow, "downKBps", 1000, "upKBps", 100));

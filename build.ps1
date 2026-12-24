@@ -6,7 +6,7 @@ $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $wpf = "$fw\WPF"
 $src = Join-Path $PSScriptRoot 'src'
 $out = Join-Path $PSScriptRoot 'HallowRemote.exe'
-$refs = "$wpf\PresentationFramework.dll", "$wpf\PresentationCore.dll", "$wpf\WindowsBase.dll", "$fw\System.Xaml.dll",
+$refs = "$wpf\PresentationFramework.dll", "$wpf\PresentationCore.dll", "$wpf\WindowsBase.dll", "$wpf\UIAutomationProvider.dll", "$wpf\UIAutomationTypes.dll", "$fw\System.Xaml.dll",
     "$fw\System.Windows.Forms.dll", "$fw\System.Drawing.dll", "$fw\System.Runtime.Serialization.dll", "$fw\System.Core.dll", "$fw\System.IO.Compression.dll", "$fw\System.IO.Compression.FileSystem.dll", "$fw\System.Web.Extensions.dll", "$fw\System.Xml.dll", "$fw\System.Xml.Linq.dll", "$fw\System.Security.dll", "$fw\System.Runtime.dll", "$fw\System.Runtime.WindowsRuntime.dll", "$env:WINDIR\System32\WinMetadata\Windows.Media.winmd", "$env:WINDIR\System32\WinMetadata\Windows.Foundation.winmd"
 $args = @('/nologo', '/target:winexe', '/optimize+', "/out:$out", "/win32icon:$src\hallow.ico", "/resource:$src\Theme.xaml,HallowRemote.Theme.xaml", "/resource:$src\web\index.html,HallowRemote.index.html", "/resource:$src\web\icon.png,HallowRemote.icon.png", "/resource:$src\web\sw.js,HallowRemote.sw.js", "/resource:$src\web\share.html,HallowRemote.share.html", "/resource:$src\web\argon2id.js,HallowRemote.argon2id.js") +
     (Get-ChildItem "$src\web\auth" -File | Where-Object Name -ne 'VERSION.txt' | ForEach-Object { "/resource:$($_.FullName),HallowRemote.auth.$($_.Name)" }) +   # v1.19: Hallow Authenticator (a copy of its release, see web\auth\VERSION.txt)

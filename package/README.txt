@@ -7,6 +7,12 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.46
+- With Hallow Torrents 1.19 or newer: Start now on your phone for a torrent that waits in the queue, and Back in queue to undo it.
+- Hallow Remote for Android 1.22 has it too.
+- Switches, tabs and option buttons work for screen readers and other accessibility tools: flipping one saves the
+  setting or opens the page, just like a click.
+
 WHAT'S NEW IN 1.45
 - With Hallow Mixer 3.32: a switch on your phone for turning game, music and media down when someone talks.
 - With Hallow Torrents 1.19: a Slow mode switch on the Torrents tab, with its download and upload limits.

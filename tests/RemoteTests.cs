@@ -36,6 +36,7 @@ namespace HallowRemote.Tests
                 Pure143();
                 Pure144();
                 Pure145();
+                Pure146();
                 Gate145(false);
                 FakeApps(true);
                 FakeApps142();
@@ -67,7 +68,7 @@ namespace HallowRemote.Tests
             Ok(!Server.PcStale(0) && !Server.PcStale(Server.PcStaleMinutes) && Server.PcStale(Server.PcStaleMinutes + 1) && Server.PcStale(null), "1.39 stale: over " + Server.PcStaleMinutes + " minutes, or never checked");
             Ok(Server.ThreatNotice(1, "Trojan:Win32/Wacatac.B!ml") == "Microsoft Defender found Trojan:Win32/Wacatac.B!ml - see Hallow Guard on your PC", "1.39 notice: one new threat by name");
             Ok(Server.ThreatNotice(1, null) == "Microsoft Defender found a threat - see Hallow Guard on your PC" && Server.ThreatNotice(2, "X") == "Microsoft Defender found threats - see Hallow Guard on your PC", "1.39 notice: as before without a name, or with more than one");
-            Ok(Program.Version == "1.45", "version 1.45");
+            Ok(Program.Version == "1.46", "version 1.46");
         }
 
         // made-up Hallow Guard (1.13 with recentThreats, or 1.12 without) and Hallow Assist (1.10+ pcs) on the ".test" pipes
@@ -170,6 +171,7 @@ namespace HallowRemote.Tests
                 Cross143(st);   // v1.43: a heart from the phone (RemoteTests143.cs)
                 Cross144(st);   // v1.44: Hush, Vault versions, the Clips library (RemoteTests144.cs)
                 Cross145(st);   // v1.45: the "when someone talks" and slow mode switches (RemoteTests145.cs)
+                Cross146(st);   // v1.46: Start now for a torrent (RemoteTests146.cs)
                 Paused145();
                 if (Environment.GetEnvironmentVariable("HALLOW_REMOTE_KEEP") == "1") { Console.WriteLine("kept running: http://127.0.0.1:" + Port + "/" + Code + "/ (pid " + p.Id + ") - create " + Path.Combine(dir, "stop") + " to stop (15 min at most)"); for (int i = 0; i < 1800 && !File.Exists(Path.Combine(dir, "stop")); i++) Thread.Sleep(500); }
             }

@@ -81,6 +81,7 @@ namespace HallowRemote
                 { "files", files } };
             if (more > 0) o["moreFiles"] = more;
             TorParsed(o, d);   // v1.34
+            TorForced(o, d);   // v1.46
             return o;
         }
 

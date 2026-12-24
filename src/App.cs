@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.45.0.0")]
-[assembly: AssemblyFileVersion("1.45.0.0")]
+[assembly: AssemblyVersion("1.46.0.0")]
+[assembly: AssemblyFileVersion("1.46.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.45";
+        public const string Version = "1.46";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -237,7 +237,7 @@ namespace HallowRemote
             var tabRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 0) };
             foreach (var p in Pages)
             {
-                var key = p[0]; var t = new ToggleButton { Content = p[1], Style = (Style)FindResource("Tab") };
+                var key = p[0]; var t = new SwitchToggle { Content = p[1], Style = (Style)FindResource("Tab") };
                 t.Click += (s, e) => ShowPage(key);
                 tabs[key] = t; tabRow.Children.Add(t);
             }
@@ -273,7 +273,7 @@ namespace HallowRemote
             pair.Children.Add(info);
             linksBox = new StackPanel(); linksCard = Card(linksBox, 12); ph.Children.Add(linksCard); RefreshLinks();   // v1.28: links from the phone waiting for Hallow Browser (on top while there are any)
             ph.Children.Add(Card(pair, 12));
-            onSwitch = new CheckBox { Content = new TextBlock { Text = "Remote on (your phone can reach this PC)", TextWrapping = TextWrapping.Wrap }, IsChecked = !paused, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 16, 0, 2) };
+            onSwitch = new SwitchBox { Content = new TextBlock { Text = "Remote on (your phone can reach this PC)", TextWrapping = TextWrapping.Wrap }, IsChecked = !paused, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 16, 0, 2) };
             onSwitch.Click += (s, e) => { if ((onSwitch.IsChecked == true) == paused) Invoke("pause"); onSwitch.IsChecked = !paused; };
             ph.Children.Add(onSwitch);
             phoneLine = new TextBlock { Foreground = (Brush)FindResource("Muted"), FontSize = 11.5, Margin = new Thickness(52, 0, 0, 0) };
@@ -287,7 +287,7 @@ namespace HallowRemote
             netChips = new WrapPanel();
             foreach (var o in new[] { Tuple.Create("tailscale", "Anywhere (private network)"), Tuple.Create("lan", "Home Wi-Fi only") })
             {
-                var key = o.Item1; var c = new ToggleButton { Content = o.Item2, ToolTip = key == "tailscale" ? "Through Tailscale - on this PC and on your phone" : null, Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 6, 0), IsChecked = S.Network == key };
+                var key = o.Item1; var c = new SwitchToggle { Content = o.Item2, ToolTip = key == "tailscale" ? "Through Tailscale - on this PC and on your phone" : null, Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 6, 0), IsChecked = S.Network == key };
                 c.Click += (s, e) => { S.Network = key; S.Save(); foreach (ToggleButton x in netChips.Children) x.IsChecked = x == c; server.Start(); ShowLink(); };
                 netChips.Children.Add(c);
             }
@@ -317,7 +317,7 @@ namespace HallowRemote
             perm.Children.Add(Muted("Each one is off until you turn it on here. Pausing the remote stops them all.", 12));
             Action<StackPanel, string, bool, Action<bool>> sw = (into, text, on, set) =>
             {
-                var c = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 8, 0, 8) };
+                var c = new SwitchBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 8, 0, 8) };
                 c.Click += (s, e) => { set(c.IsChecked == true); S.Save(); }; into.Children.Add(c);
             };
             var permList = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -333,14 +333,14 @@ namespace HallowRemote
                 Foreground = B("#F0BE5A"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(52, -4, 0, 6), Visibility = S.AllowPeek ? Visibility.Visible : Visibility.Collapsed };
             permList.Children.Add(peekWarn);
             // v1.11: files from the phone into Downloads\Hallow Remote (off by default)
-            var upSw = new CheckBox { Content = new TextBlock { Text = "Receive files (into Downloads\\Hallow Remote)", TextWrapping = TextWrapping.Wrap }, IsChecked = S.AllowUpload, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 8, 0, 8) };
+            var upSw = new SwitchBox { Content = new TextBlock { Text = "Receive files (into Downloads\\Hallow Remote)", TextWrapping = TextWrapping.Wrap }, IsChecked = S.AllowUpload, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 8, 0, 8) };
             permList.Children.Add(upSw);
             var upRow = new WrapPanel { Margin = new Thickness(52, -2, 0, 6), Visibility = S.AllowUpload ? Visibility.Visible : Visibility.Collapsed };
             upRow.Children.Add(new TextBlock { Text = "Up to", Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             var sizes = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var mb in new[] { 50, 200, 1024, 4096 })
             {
-                var v = mb; var c = new ToggleButton { Content = mb < 1024 ? mb + " MB" : (mb / 1024) + " GB", Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(10, 4, 10, 4), IsChecked = S.UploadMaxMB == mb };
+                var v = mb; var c = new SwitchToggle { Content = mb < 1024 ? mb + " MB" : (mb / 1024) + " GB", Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(10, 4, 10, 4), IsChecked = S.UploadMaxMB == mb };
                 c.Click += (s, e) => { S.UploadMaxMB = v; S.Save(); foreach (ToggleButton x in sizes.Children) x.IsChecked = x == c; server.Changed(); };
                 sizes.Children.Add(c);
             }
@@ -522,7 +522,7 @@ namespace HallowRemote
             var lookChips = new WrapPanel { Margin = new Thickness(-2, 6, 0, 0) };
             foreach (var o in new[] { Tuple.Create(Look.Follow, "Follow Hallow"), Tuple.Create(Look.Light, "Light"), Tuple.Create(Look.Dark, "Dark") })
             {
-                var key = o.Item1; var c = new ToggleButton { Content = o.Item2, Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 0), IsChecked = Look.Normalize(S.Look) == key };
+                var key = o.Item1; var c = new SwitchToggle { Content = o.Item2, Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 0), IsChecked = Look.Normalize(S.Look) == key };
                 c.Click += (s, e) => { S.Look = key; S.Save(); foreach (ToggleButton x in lookChips.Children) x.IsChecked = x == c; Dispatcher.BeginInvoke(new Action(ApplyAccent)); };
                 lookChips.Children.Add(c);
             }
