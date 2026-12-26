@@ -11,6 +11,8 @@
 //                                           what "Free up space" on the phone waits for)
 //   GET  api/photos/library[?month=YYYY-MM | album=<id> | q=<words>][&skip=n] - the library (months, albums, items: id, date, type, size)
 //   POST api/photos/fav     id, on=1|0 (form) - v1.43: a heart, set by Hallow Photos 1.3 over its pipe (Photos143.cs)
+//   POST api/photos/album, api/photos/trash (form); GET api/photos/trash, api/photos/trash-thumb/<id> - v1.47: albums and Trash from the
+//                                           phone, done by Hallow Photos 1.4 over its pipe (Photos147.cs)
 //   GET  api/photos/thumb/<id>, api/photos/file/<id> (Range) - a picture of an item / the item itself
 //   GET  api/photos/app/latest.json, api/photos/app/<file>.apk, /<code>/photos-app - Hallow Photos for Android's signed update, from
 //                                           the android\photos folder (shipped next to this exe, or %APPDATA%\HallowRemote\android\photos)
@@ -92,9 +94,18 @@ namespace HallowRemote
                 {
                     NotePhone(headers);
                     var r = ReadReceive(); var why = PhotosWhyOff(r); var m = AppManifest(PhotosAppDir);
-                    json(200, new Dictionary<string, object> { { "ok", true }, { "version", Program.Version }, { "pc", Environment.MachineName }, { "csrf", CsrfToken }, { "https", cert != null },
+                    var hello = new Dictionary<string, object> { { "ok", true }, { "version", Program.Version }, { "pc", Environment.MachineName }, { "csrf", CsrfToken }, { "https", cert != null },
                         { "on", why == null }, { "why", why }, { "maxMB", r == null ? 0 : (int)(r.MaxBytes / 1048576) }, { "chunkMB", PhotoChunkMax / 1048576 }, { "items", LibraryIndex().Items.Count }, { "favV", 1 }, { "canFav", CanFav },   // v1.42: favourites and app albums in the library; v1.43: canFav - the phone may set a heart (Hallow Photos 1.3)
-                        { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } });
+                        { "app", m == null ? null : new Dictionary<string, object> { { "version", Get(m, "version") as string }, { "versionCode", (int)Num(Get(m, "versionCode")) } } } };
+                    HelloEdit(hello);   // v1.47: canEdit - albums and Trash from the phone (Hallow Photos 1.4), editWhy when not
+                    json(200, hello);
+                    return true;
+                }
+                if (api == "trash") { client.SendTimeout = 15000; string skip; q.TryGetValue("skip", out skip); int status; var res = PhotoTrash(skip, out status); json(status, res); return true; }   // v1.47
+                if (api.StartsWith("trash-thumb/"))
+                {
+                    var img = TrashThumb(api.Substring(12));
+                    if (img == null) Send(st, 404, "text/plain", Encoding.ASCII.GetBytes("Not found")); else Send(st, 200, "image/jpeg", img, true);
                     return true;
                 }
                 if (api == "library") { client.SendTimeout = 15000; json(200, LibraryReply(q)); return true; }
@@ -143,6 +154,12 @@ namespace HallowRemote
             {
                 int code; var body = ReadSmallBody(st, headers, buf, bodyAt, n, out code); if (body == null) { json(code, R(false, "Bad request")); return true; }
                 int status; var res = PhotoFav(Query(body), out status); json(status, res); return true;
+            }
+            if (api == "album" || api == "trash")   // v1.47: albums and Trash from the phone (Photos147.cs) - as for a heart
+            {
+                int code; var body = ReadSmallBody(st, headers, buf, bodyAt, n, out code); if (body == null) { json(code, R(false, "Bad request")); return true; }
+                client.SendTimeout = 15000;
+                int status; var res = PhotoEdit(api, Query(body), out status); json(status, res); return true;
             }
             if (off != null) { json(403, R(false, off)); return true; }
             if (api == "start")

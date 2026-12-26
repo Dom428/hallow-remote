@@ -1,0 +1,701 @@
+{
+ "about": "Hallow Photos 1.4 / Hallow Remote 1.47 / Hallow Photos for Android 1.8 - albums and Trash from the phone: the exact messages, all made up. The same file in all three repos (HallowPhotos/tests, HallowRemote/tests, HallowPhotosAndroid/app/src/test/resources). form: what the phone posts to api/photos/<path>; line: what Remote sends Hallow Photos (null: refused by Remote); answer: Hallow Photos' reply (<new> = a new album's id); status + reply: what the phone gets. The cases run in this order from this state.",
+ "now": "2026-12-26T12:00:00",
+ "state": {
+  "photos": [
+   {
+    "id": "0000000000001001"
+   },
+   {
+    "id": "0000000000001002"
+   },
+   {
+    "id": "0000000000001003"
+   },
+   {
+    "id": "0000000000001004"
+   },
+   {
+    "id": "0000000000001005"
+   },
+   {
+    "id": "0000000000001006"
+   },
+   {
+    "id": "0000000000001007",
+    "pair": "live1"
+   },
+   {
+    "id": "0000000000001008",
+    "pair": "live1"
+   }
+  ],
+  "albums": [
+   {
+    "id": "a1b2c3d4e5f6",
+    "name": "Made-up Trip",
+    "items": [
+     "0000000000001001",
+     "0000000000001002",
+     "00000000deadbeef"
+    ]
+   },
+   {
+    "id": "0123456789ab",
+    "name": "Cats",
+    "items": [
+     "0000000000001005"
+    ]
+   }
+  ],
+  "trash": [
+   {
+    "id": "00000000deadbeef",
+    "held": "00000000deadbeef-abc123-old.jpg",
+    "p": "2025\\07 July\\old.jpg",
+    "t": "2025-07-04T18:30:00",
+    "deleted": "2026-12-16T09:00:00",
+    "size": 1234
+   }
+  ]
+ },
+ "trashList": {
+  "line": "trash-list 0",
+  "answer": "ok {\"total\":1,\"bytes\":1234,\"days\":30,\"skip\":0,\"items\":[{\"tid\":\"c88fea0bd453426b\",\"id\":\"00000000deadbeef\",\"t\":\"2025-07-04T18:30:00\",\"type\":\"image\",\"size\":1234,\"name\":\"old.jpg\",\"deleted\":\"2026-12-16T09:00:00\",\"daysLeft\":20}]}",
+  "reply": {
+   "ok": true,
+   "total": 1,
+   "bytes": 1234,
+   "days": 30,
+   "skip": 0,
+   "items": [
+    {
+     "tid": "c88fea0bd453426b",
+     "id": "00000000deadbeef",
+     "t": "2025-07-04T18:30:00",
+     "type": "image",
+     "size": 1234,
+     "name": "old.jpg",
+     "deleted": "2026-12-16T09:00:00",
+     "daysLeft": 20
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "new album with two photos and one the PC no longer has",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "req": "0000000000000000000000000000aaaa",
+    "name": "Mum's 60th & más",
+    "ids": "0000000000001001,0000000000001002,00000000feedface"
+   },
+   "line": "album {\"op\":\"new\",\"req\":\"0000000000000000000000000000aaaa\",\"name\":\"Mum\\u0027s 60th \\u0026 más\",\"ids\":[\"0000000000001001\",\"0000000000001002\",\"00000000feedface\"]}",
+   "answer": "ok {\"op\":\"new\",\"id\":\"\\u003cnew\\u003e\",\"name\":\"Mum\\u0027s 60th \\u0026 más\",\"n\":2,\"done\":2,\"already\":0,\"missing\":1}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "new",
+    "id": "<new>",
+    "name": "Mum's 60th & más",
+    "n": 2,
+    "done": 2,
+    "already": 0,
+    "missing": 1,
+    "msg": "Made the album Mum's 60th & más - 1 isn't on your PC any more"
+   }
+  },
+  {
+   "name": "the same request again: the same album, not a second one",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "req": "0000000000000000000000000000aaaa",
+    "name": "Mum's 60th & más",
+    "ids": "0000000000001001,0000000000001002,00000000feedface"
+   },
+   "line": "album {\"op\":\"new\",\"req\":\"0000000000000000000000000000aaaa\",\"name\":\"Mum\\u0027s 60th \\u0026 más\",\"ids\":[\"0000000000001001\",\"0000000000001002\",\"00000000feedface\"]}",
+   "answer": "ok {\"op\":\"new\",\"id\":\"\\u003cnew\\u003e\",\"name\":\"Mum\\u0027s 60th \\u0026 más\",\"n\":2,\"done\":2,\"already\":0,\"missing\":1}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "new",
+    "id": "<new>",
+    "name": "Mum's 60th & más",
+    "n": 2,
+    "done": 2,
+    "already": 0,
+    "missing": 1,
+    "msg": "Made the album Mum's 60th & más - 1 isn't on your PC any more"
+   }
+  },
+  {
+   "name": "an empty album",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "req": "00000000000000000000000000000001",
+    "name": "Later"
+   },
+   "line": "album {\"op\":\"new\",\"req\":\"00000000000000000000000000000001\",\"name\":\"Later\",\"ids\":[]}",
+   "answer": "ok {\"op\":\"new\",\"id\":\"\\u003cnew\\u003e\",\"name\":\"Later\",\"n\":0,\"done\":0,\"already\":0,\"missing\":0}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "new",
+    "id": "<new>",
+    "name": "Later",
+    "n": 0,
+    "done": 0,
+    "already": 0,
+    "missing": 0,
+    "msg": "Made the album Later"
+   }
+  },
+  {
+   "name": "a name you already have, in other capitals",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "req": "00000000000000000000000000000002",
+    "name": "made-up TRIP"
+   },
+   "line": "album {\"op\":\"new\",\"req\":\"00000000000000000000000000000002\",\"name\":\"made-up TRIP\",\"ids\":[]}",
+   "answer": "error name-used: there is an album with that name",
+   "status": 409,
+   "reply": {
+    "ok": false,
+    "code": "name-used",
+    "msg": "You already have an album with that name"
+   }
+  },
+  {
+   "name": "an empty name",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "req": "00000000000000000000000000000003",
+    "name": "   "
+   },
+   "line": "album {\"op\":\"new\",\"req\":\"00000000000000000000000000000003\",\"name\":\"   \",\"ids\":[]}",
+   "answer": "error name-empty: a name is needed",
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "name-empty",
+    "msg": "Give the album a name"
+   }
+  },
+  {
+   "name": "a name over 80 characters",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "req": "00000000000000000000000000000004",
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "line": "album {\"op\":\"new\",\"req\":\"00000000000000000000000000000004\",\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"ids\":[]}",
+   "answer": "error name-long: at most 80 characters",
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "name-long",
+    "msg": "An album's name can be at most 80 characters"
+   }
+  },
+  {
+   "name": "a line break in a name",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "req": "00000000000000000000000000000005",
+    "name": "two\nlines"
+   },
+   "line": "album {\"op\":\"new\",\"req\":\"00000000000000000000000000000005\",\"name\":\"two\\nlines\",\"ids\":[]}",
+   "answer": "error name-chars: characters a name can't have",
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "name-chars",
+    "msg": "That name has characters an album can't have"
+   }
+  },
+  {
+   "name": "a new album with photos that are all gone: nothing made",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "req": "00000000000000000000000000000006",
+    "name": "Ghosts",
+    "ids": "00000000feedface"
+   },
+   "line": "album {\"op\":\"new\",\"req\":\"00000000000000000000000000000006\",\"name\":\"Ghosts\",\"ids\":[\"00000000feedface\"]}",
+   "answer": "error no-photos: none of those are in the library",
+   "status": 404,
+   "reply": {
+    "ok": false,
+    "code": "no-photos",
+    "msg": "Those photos aren't in the library on your PC any more"
+   }
+  },
+  {
+   "name": "add: one new, one already in it, one gone",
+   "path": "album",
+   "form": {
+    "op": "add",
+    "req": "00000000000000000000000000000007",
+    "id": "a1b2c3d4e5f6",
+    "ids": "0000000000001003,0000000000001001,00000000feedface"
+   },
+   "line": "album {\"op\":\"add\",\"req\":\"00000000000000000000000000000007\",\"id\":\"a1b2c3d4e5f6\",\"ids\":[\"0000000000001003\",\"0000000000001001\",\"00000000feedface\"]}",
+   "answer": "ok {\"op\":\"add\",\"id\":\"a1b2c3d4e5f6\",\"name\":\"Made-up Trip\",\"n\":3,\"done\":1,\"already\":1,\"missing\":1}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "add",
+    "id": "a1b2c3d4e5f6",
+    "name": "Made-up Trip",
+    "n": 3,
+    "done": 1,
+    "already": 1,
+    "missing": 1,
+    "msg": "Added 1 to Made-up Trip - 1 isn't on your PC any more"
+   }
+  },
+  {
+   "name": "add from a second phone: the first one's photo stays",
+   "path": "album",
+   "form": {
+    "op": "add",
+    "req": "00000000000000000000000000000008",
+    "id": "a1b2c3d4e5f6",
+    "ids": "0000000000001004"
+   },
+   "line": "album {\"op\":\"add\",\"req\":\"00000000000000000000000000000008\",\"id\":\"a1b2c3d4e5f6\",\"ids\":[\"0000000000001004\"]}",
+   "answer": "ok {\"op\":\"add\",\"id\":\"a1b2c3d4e5f6\",\"name\":\"Made-up Trip\",\"n\":4,\"done\":1,\"already\":0,\"missing\":0}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "add",
+    "id": "a1b2c3d4e5f6",
+    "name": "Made-up Trip",
+    "n": 4,
+    "done": 1,
+    "already": 0,
+    "missing": 0,
+    "msg": "Added 1 to Made-up Trip"
+   }
+  },
+  {
+   "name": "add what is in it already",
+   "path": "album",
+   "form": {
+    "op": "add",
+    "req": "00000000000000000000000000000009",
+    "id": "a1b2c3d4e5f6",
+    "ids": "0000000000001004"
+   },
+   "line": "album {\"op\":\"add\",\"req\":\"00000000000000000000000000000009\",\"id\":\"a1b2c3d4e5f6\",\"ids\":[\"0000000000001004\"]}",
+   "answer": "ok {\"op\":\"add\",\"id\":\"a1b2c3d4e5f6\",\"name\":\"Made-up Trip\",\"n\":4,\"done\":0,\"already\":1,\"missing\":0}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "add",
+    "id": "a1b2c3d4e5f6",
+    "name": "Made-up Trip",
+    "n": 4,
+    "done": 0,
+    "already": 1,
+    "missing": 0,
+    "msg": "Already in Made-up Trip"
+   }
+  },
+  {
+   "name": "add to an album that was deleted",
+   "path": "album",
+   "form": {
+    "op": "add",
+    "req": "0000000000000000000000000000000a",
+    "id": "ffffffffffff",
+    "ids": "0000000000001001"
+   },
+   "line": "album {\"op\":\"add\",\"req\":\"0000000000000000000000000000000a\",\"id\":\"ffffffffffff\",\"ids\":[\"0000000000001001\"]}",
+   "answer": "error no-album: that album isn't here any more",
+   "status": 404,
+   "reply": {
+    "ok": false,
+    "code": "no-album",
+    "msg": "That album isn't on your PC any more"
+   }
+  },
+  {
+   "name": "remove: the photos stay in the library",
+   "path": "album",
+   "form": {
+    "op": "remove",
+    "req": "0000000000000000000000000000000b",
+    "id": "a1b2c3d4e5f6",
+    "ids": "0000000000001003,0000000000001006"
+   },
+   "line": "album {\"op\":\"remove\",\"req\":\"0000000000000000000000000000000b\",\"id\":\"a1b2c3d4e5f6\",\"ids\":[\"0000000000001003\",\"0000000000001006\"]}",
+   "answer": "ok {\"op\":\"remove\",\"id\":\"a1b2c3d4e5f6\",\"name\":\"Made-up Trip\",\"n\":3,\"done\":1,\"already\":1,\"missing\":0}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "remove",
+    "id": "a1b2c3d4e5f6",
+    "name": "Made-up Trip",
+    "n": 3,
+    "done": 1,
+    "already": 1,
+    "missing": 0,
+    "msg": "Out of Made-up Trip - still in your library"
+   }
+  },
+  {
+   "name": "rename to a name another album has",
+   "path": "album",
+   "form": {
+    "op": "rename",
+    "req": "0000000000000000000000000000000c",
+    "id": "a1b2c3d4e5f6",
+    "name": "cats",
+    "was": "Made-up Trip"
+   },
+   "line": "album {\"op\":\"rename\",\"req\":\"0000000000000000000000000000000c\",\"id\":\"a1b2c3d4e5f6\",\"name\":\"cats\",\"was\":\"Made-up Trip\"}",
+   "answer": "error name-used: there is an album with that name",
+   "status": 409,
+   "reply": {
+    "ok": false,
+    "code": "name-used",
+    "msg": "You already have an album with that name"
+   }
+  },
+  {
+   "name": "rename",
+   "path": "album",
+   "form": {
+    "op": "rename",
+    "req": "0000000000000000000000000000000d",
+    "id": "a1b2c3d4e5f6",
+    "name": "The Sea",
+    "was": "Made-up Trip"
+   },
+   "line": "album {\"op\":\"rename\",\"req\":\"0000000000000000000000000000000d\",\"id\":\"a1b2c3d4e5f6\",\"name\":\"The Sea\",\"was\":\"Made-up Trip\"}",
+   "answer": "ok {\"op\":\"rename\",\"id\":\"a1b2c3d4e5f6\",\"name\":\"The Sea\",\"n\":3,\"done\":1,\"already\":0,\"missing\":0}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "rename",
+    "id": "a1b2c3d4e5f6",
+    "name": "The Sea",
+    "n": 3,
+    "done": 1,
+    "already": 0,
+    "missing": 0,
+    "msg": "Renamed to The Sea"
+   }
+  },
+  {
+   "name": "rename from a phone that still shows the old name",
+   "path": "album",
+   "form": {
+    "op": "rename",
+    "req": "0000000000000000000000000000000e",
+    "id": "a1b2c3d4e5f6",
+    "name": "Beach",
+    "was": "Made-up Trip"
+   },
+   "line": "album {\"op\":\"rename\",\"req\":\"0000000000000000000000000000000e\",\"id\":\"a1b2c3d4e5f6\",\"name\":\"Beach\",\"was\":\"Made-up Trip\"}",
+   "answer": "error changed: that album was renamed",
+   "status": 409,
+   "reply": {
+    "ok": false,
+    "code": "changed",
+    "msg": "That album was changed on your PC or another phone - look at it again first"
+   }
+  },
+  {
+   "name": "delete an album that got more photos meanwhile",
+   "path": "album",
+   "form": {
+    "op": "delete",
+    "req": "0000000000000000000000000000000f",
+    "id": "a1b2c3d4e5f6",
+    "was": "The Sea",
+    "n": "2"
+   },
+   "line": "album {\"op\":\"delete\",\"req\":\"0000000000000000000000000000000f\",\"id\":\"a1b2c3d4e5f6\",\"was\":\"The Sea\",\"n\":2}",
+   "answer": "error changed: photos were added to that album",
+   "status": 409,
+   "reply": {
+    "ok": false,
+    "code": "changed",
+    "msg": "That album was changed on your PC or another phone - look at it again first"
+   }
+  },
+  {
+   "name": "delete an album",
+   "path": "album",
+   "form": {
+    "op": "delete",
+    "req": "00000000000000000000000000000010",
+    "id": "0123456789ab",
+    "was": "Cats",
+    "n": "1"
+   },
+   "line": "album {\"op\":\"delete\",\"req\":\"00000000000000000000000000000010\",\"id\":\"0123456789ab\",\"was\":\"Cats\",\"n\":1}",
+   "answer": "ok {\"op\":\"delete\",\"id\":\"0123456789ab\",\"name\":\"Cats\",\"n\":1,\"done\":1,\"already\":0,\"missing\":0}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "delete",
+    "id": "0123456789ab",
+    "name": "Cats",
+    "n": 1,
+    "done": 1,
+    "already": 0,
+    "missing": 0,
+    "msg": "Album deleted - its photos are still in your library"
+   }
+  },
+  {
+   "name": "delete it again: gone already is fine",
+   "path": "album",
+   "form": {
+    "op": "delete",
+    "req": "00000000000000000000000000000011",
+    "id": "0123456789ab",
+    "was": "Cats",
+    "n": "1"
+   },
+   "line": "album {\"op\":\"delete\",\"req\":\"00000000000000000000000000000011\",\"id\":\"0123456789ab\",\"was\":\"Cats\",\"n\":1}",
+   "answer": "ok {\"op\":\"delete\",\"id\":\"0123456789ab\",\"name\":null,\"n\":0,\"done\":0,\"already\":1,\"missing\":0}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "delete",
+    "id": "0123456789ab",
+    "name": null,
+    "n": 0,
+    "done": 0,
+    "already": 1,
+    "missing": 0,
+    "msg": "Album deleted - its photos are still in your library"
+   }
+  },
+  {
+   "name": "to Trash: a photo, and a Live photo with its video",
+   "path": "trash",
+   "form": {
+    "op": "put",
+    "req": "00000000000000000000000000000012",
+    "ids": "0000000000001006,0000000000001007"
+   },
+   "line": "trash {\"op\":\"put\",\"req\":\"00000000000000000000000000000012\",\"ids\":[\"0000000000001006\",\"0000000000001007\"]}",
+   "answer": "ok {\"op\":\"put\",\"done\":2,\"already\":0,\"missing\":0,\"failed\":0,\"ids\":[\"0000000000001006\",\"0000000000001007\",\"0000000000001008\"],\"trash\":4}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "put",
+    "done": 2,
+    "already": 0,
+    "missing": 0,
+    "failed": 0,
+    "ids": [
+     "0000000000001006",
+     "0000000000001007",
+     "0000000000001008"
+    ],
+    "trash": 4,
+    "msg": "Moved 2 to Trash on your PC"
+   }
+  },
+  {
+   "name": "to Trash again from another phone",
+   "path": "trash",
+   "form": {
+    "op": "put",
+    "req": "00000000000000000000000000000013",
+    "ids": "0000000000001006"
+   },
+   "line": "trash {\"op\":\"put\",\"req\":\"00000000000000000000000000000013\",\"ids\":[\"0000000000001006\"]}",
+   "answer": "ok {\"op\":\"put\",\"done\":0,\"already\":1,\"missing\":0,\"failed\":0,\"ids\":[],\"trash\":4}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "put",
+    "done": 0,
+    "already": 1,
+    "missing": 0,
+    "failed": 0,
+    "ids": [],
+    "trash": 4,
+    "msg": "Already in Trash on your PC"
+   }
+  },
+  {
+   "name": "to Trash: photos that are gone",
+   "path": "trash",
+   "form": {
+    "op": "put",
+    "req": "00000000000000000000000000000014",
+    "ids": "00000000feedface"
+   },
+   "line": "trash {\"op\":\"put\",\"req\":\"00000000000000000000000000000014\",\"ids\":[\"00000000feedface\"]}",
+   "answer": "error no-photos: none of those are in the library",
+   "status": 404,
+   "reply": {
+    "ok": false,
+    "code": "no-photos",
+    "msg": "Those photos aren't in the library on your PC any more"
+   }
+  },
+  {
+   "name": "restore from Trash",
+   "path": "trash",
+   "form": {
+    "op": "restore",
+    "req": "00000000000000000000000000000015",
+    "ids": "c88fea0bd453426b,00000000feedface"
+   },
+   "line": "trash {\"op\":\"restore\",\"req\":\"00000000000000000000000000000015\",\"ids\":[\"c88fea0bd453426b\",\"00000000feedface\"]}",
+   "answer": "ok {\"op\":\"restore\",\"done\":1,\"already\":0,\"missing\":1,\"failed\":0,\"ids\":[\"00000000deadbeef\"],\"trash\":3}",
+   "status": 200,
+   "reply": {
+    "ok": true,
+    "op": "restore",
+    "done": 1,
+    "already": 0,
+    "missing": 1,
+    "failed": 0,
+    "ids": [
+     "00000000deadbeef"
+    ],
+    "trash": 3,
+    "msg": "1 back in your library - 1 isn't in Trash any more"
+   }
+  },
+  {
+   "name": "restore something that is not in Trash any more",
+   "path": "trash",
+   "form": {
+    "op": "restore",
+    "req": "00000000000000000000000000000016",
+    "ids": "c88fea0bd453426b"
+   },
+   "line": "trash {\"op\":\"restore\",\"req\":\"00000000000000000000000000000016\",\"ids\":[\"c88fea0bd453426b\"]}",
+   "answer": "error not-in-trash: those aren't in Trash any more",
+   "status": 404,
+   "reply": {
+    "ok": false,
+    "code": "not-in-trash",
+    "msg": "Those aren't in Trash on your PC any more"
+   }
+  },
+  {
+   "name": "a path instead of an id",
+   "path": "trash",
+   "form": {
+    "op": "put",
+    "req": "00000000000000000000000000000384",
+    "ids": "../../Pictures/x.jpg"
+   },
+   "line": null,
+   "answer": null,
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "bad-id",
+    "msg": "Bad request - not a photo id"
+   }
+  },
+  {
+   "name": "a path instead of an album",
+   "path": "album",
+   "form": {
+    "op": "add",
+    "req": "00000000000000000000000000000385",
+    "id": "C:\\Users",
+    "ids": "0000000000001001"
+   },
+   "line": null,
+   "answer": null,
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "bad-id",
+    "msg": "Bad request - not an album id"
+   }
+  },
+  {
+   "name": "201 ids",
+   "path": "trash",
+   "form": {
+    "op": "put",
+    "req": "00000000000000000000000000000386",
+    "ids": "0000000000001000,0000000000001001,0000000000001002,0000000000001003,0000000000001004,0000000000001005,0000000000001006,0000000000001007,0000000000001008,0000000000001009,000000000000100a,000000000000100b,000000000000100c,000000000000100d,000000000000100e,000000000000100f,0000000000001010,0000000000001011,0000000000001012,0000000000001013,0000000000001014,0000000000001015,0000000000001016,0000000000001017,0000000000001018,0000000000001019,000000000000101a,000000000000101b,000000000000101c,000000000000101d,000000000000101e,000000000000101f,0000000000001020,0000000000001021,0000000000001022,0000000000001023,0000000000001024,0000000000001025,0000000000001026,0000000000001027,0000000000001028,0000000000001029,000000000000102a,000000000000102b,000000000000102c,000000000000102d,000000000000102e,000000000000102f,0000000000001030,0000000000001031,0000000000001032,0000000000001033,0000000000001034,0000000000001035,0000000000001036,0000000000001037,0000000000001038,0000000000001039,000000000000103a,000000000000103b,000000000000103c,000000000000103d,000000000000103e,000000000000103f,0000000000001040,0000000000001041,0000000000001042,0000000000001043,0000000000001044,0000000000001045,0000000000001046,0000000000001047,0000000000001048,0000000000001049,000000000000104a,000000000000104b,000000000000104c,000000000000104d,000000000000104e,000000000000104f,0000000000001050,0000000000001051,0000000000001052,0000000000001053,0000000000001054,0000000000001055,0000000000001056,0000000000001057,0000000000001058,0000000000001059,000000000000105a,000000000000105b,000000000000105c,000000000000105d,000000000000105e,000000000000105f,0000000000001060,0000000000001061,0000000000001062,0000000000001063,0000000000001064,0000000000001065,0000000000001066,0000000000001067,0000000000001068,0000000000001069,000000000000106a,000000000000106b,000000000000106c,000000000000106d,000000000000106e,000000000000106f,0000000000001070,0000000000001071,0000000000001072,0000000000001073,0000000000001074,0000000000001075,0000000000001076,0000000000001077,0000000000001078,0000000000001079,000000000000107a,000000000000107b,000000000000107c,000000000000107d,000000000000107e,000000000000107f,0000000000001080,0000000000001081,0000000000001082,0000000000001083,0000000000001084,0000000000001085,0000000000001086,0000000000001087,0000000000001088,0000000000001089,000000000000108a,000000000000108b,000000000000108c,000000000000108d,000000000000108e,000000000000108f,0000000000001090,0000000000001091,0000000000001092,0000000000001093,0000000000001094,0000000000001095,0000000000001096,0000000000001097,0000000000001098,0000000000001099,000000000000109a,000000000000109b,000000000000109c,000000000000109d,000000000000109e,000000000000109f,00000000000010a0,00000000000010a1,00000000000010a2,00000000000010a3,00000000000010a4,00000000000010a5,00000000000010a6,00000000000010a7,00000000000010a8,00000000000010a9,00000000000010aa,00000000000010ab,00000000000010ac,00000000000010ad,00000000000010ae,00000000000010af,00000000000010b0,00000000000010b1,00000000000010b2,00000000000010b3,00000000000010b4,00000000000010b5,00000000000010b6,00000000000010b7,00000000000010b8,00000000000010b9,00000000000010ba,00000000000010bb,00000000000010bc,00000000000010bd,00000000000010be,00000000000010bf,00000000000010c0,00000000000010c1,00000000000010c2,00000000000010c3,00000000000010c4,00000000000010c5,00000000000010c6,00000000000010c7,00000000000010c8"
+   },
+   "line": null,
+   "answer": null,
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "too-many",
+    "msg": "At most 200 photos at a time"
+   }
+  },
+  {
+   "name": "no request id",
+   "path": "album",
+   "form": {
+    "op": "new",
+    "name": "x"
+   },
+   "line": null,
+   "answer": null,
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "usage",
+    "msg": "Bad request"
+   }
+  },
+  {
+   "name": "empty Trash is not a thing a phone can ask for",
+   "path": "trash",
+   "form": {
+    "op": "empty",
+    "req": "00000000000000000000000000000387",
+    "ids": "0000000000001001"
+   },
+   "line": null,
+   "answer": null,
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "usage",
+    "msg": "Bad request"
+   }
+  },
+  {
+   "name": "delete without what the phone saw",
+   "path": "album",
+   "form": {
+    "op": "delete",
+    "req": "00000000000000000000000000000388",
+    "id": "a1b2c3d4e5f6"
+   },
+   "line": null,
+   "answer": null,
+   "status": 400,
+   "reply": {
+    "ok": false,
+    "code": "usage",
+    "msg": "Bad request"
+   }
+  }
+ ]
+}

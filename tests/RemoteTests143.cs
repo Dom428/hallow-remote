@@ -39,6 +39,7 @@ namespace HallowRemote.Tests
         {
             lock (photosLines) photosLines.Add(l);
             var mode = photosMode;
+            if (mode == "edit" && !l.StartsWith("fav ")) return PhotosPipe147(l);   // v1.47: Hallow Photos 1.4 (RemoteTests147.cs)
             if (l == "ping") return mode == "none" ? "error unknown command" : mode == "old" ? "ok {\"app\":\"Photos\",\"version\":\"1.2\"}" : "ok {\"app\":\"Photos\",\"version\":\"1.3\",\"fav\":1}";
             if (!l.StartsWith("fav ") || mode != "new") return "error unknown command";
             var p = l.Split(' '); if (p.Length != 3) return "error usage: fav <id> on|off";

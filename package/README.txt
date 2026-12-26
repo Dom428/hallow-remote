@@ -7,6 +7,11 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.47
+- With Hallow Photos 1.4: albums from your phone in Hallow Photos for Android 1.8 (make, rename and delete albums, add
+  photos and take them out), and your PC's Trash: see what's in it, restore, or move photos there.
+- Nothing can be deleted for good from the phone.
+
 WHAT'S NEW IN 1.46
 - With Hallow Torrents 1.19 or newer: Start now on your phone for a torrent that waits in the queue, and Back in queue to undo it.
 - Hallow Remote for Android 1.22 has it too.

@@ -38,7 +38,8 @@ namespace HallowRemote
             lock (favGate)
             {
                 if ((DateTime.UtcNow - favCheckedAt).TotalSeconds < 3) return favOk;
-                favOk = Family.Running("Photos") && PhotosTakesFav(Family.Send("Photos", "ping", 1500));
+                var ping = Family.Running("Photos") ? Family.Send("Photos", "ping", 1500) : null;
+                favOk = PhotosTakesFav(ping); editOk = PhotosTakesEdit(ping);   // v1.47: albums and Trash too (Photos147.cs)
                 favCheckedAt = DateTime.UtcNow; return favOk;
             }
         }
