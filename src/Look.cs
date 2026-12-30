@@ -19,7 +19,7 @@ namespace HallowRemote
     {
         public const string Follow = "follow", Light = "light", Dark = "dark";
         // the light palette (spec); dark = each app's own Theme.xaml values, unchanged
-        public const string LBg = "#F6F4FA", LPanel = "#FFFFFF", LPanel2 = "#EEEAF5", LBorder = "#DAD3E6", LText = "#1E1A26", LMuted = "#6B6478", LLilac = "#7A5CC0",
+        public const string LBg = "#F5F6F8", LPanel = "#FFFFFF", LPanel2 = "#EBEDF1", LBorder = "#D9DDE3", LText = "#16181C", LMuted = "#5F6570", LLilac = "#7A5CC0",
             LGreen = "#1E8E4F", LAmber = "#A66A00", LRed = "#C2333F";
 
         public static bool IsLight;   // what the windows use now
@@ -120,7 +120,7 @@ namespace HallowRemote
             Func<double, byte> f = t => { if (t < 0) t += 1; if (t > 1) t -= 1; double r; if (t < 1 / 6.0) r = p + (q - p) * 6 * t; else if (t < 0.5) r = q; else if (t < 2 / 3.0) r = p + (q - p) * (2 / 3.0 - t) * 6; else r = p; return (byte)(int)Math.Round(255 * r); };
             return Color.FromRgb(f(h + 1 / 3.0), f(h), f(h - 1 / 3.0));
         }
-        // text on a filled accent: dark #1E1A26 or white, whichever reads better
+        // text on a filled accent: dark #16181C or white, whichever reads better
         public static string FillText(string fill) { return Contrast(fill, LText) >= Contrast(fill, "#FFFFFF") ? LText : "#FFFFFF"; }
         // light mode's accent fill (buttons, on chips): the real accent, unless neither text colour reaches 4.5:1 on it (violet #8B5CF6) -
         // then the accent darkened until white text does

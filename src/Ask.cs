@@ -66,7 +66,7 @@ namespace HallowRemote
             KeyboardNavigation.SetTabNavigation(sp, KeyboardNavigationMode.Cycle);
             Card = new Border
             {
-                Background = R("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(22, 18, 18, 16), MaxWidth = 440, Margin = new Thickness(16),
+                Background = R("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(22, 18, 18, 16), MaxWidth = 440, Margin = new Thickness(16),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = sp,
                 BorderBrush = R("Line"), BorderThickness = new Thickness(1),
                 Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.35, Color = Colors.Black }
@@ -106,7 +106,7 @@ namespace HallowRemote
         // a ring that shows which button has the keyboard focus (Enter presses it), whatever the button's style draws
         static Border Ring(Button b)
         {
-            var r = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(10), Padding = new Thickness(1), Margin = new Thickness(8, 0, 0, 0), BorderBrush = Brushes.Transparent, Child = b };
+            var r = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(16), Padding = new Thickness(1), Margin = new Thickness(8, 0, 0, 0), BorderBrush = Brushes.Transparent, Child = b };
             b.FocusVisualStyle = null;
             b.IsKeyboardFocusedChanged += (s, e) => r.BorderBrush = b.IsKeyboardFocused ? FocusBrush() : Brushes.Transparent;
             return r;

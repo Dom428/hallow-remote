@@ -20,14 +20,14 @@ using WF = System.Windows.Forms;
 [assembly: AssemblyTitle("Hallow Remote")]
 [assembly: AssemblyProduct("Hallow Remote")]
 [assembly: AssemblyDescription("Your phone as a remote for the Hallow apps")]
-[assembly: AssemblyVersion("1.47.0.0")]
-[assembly: AssemblyFileVersion("1.47.0.0")]
+[assembly: AssemblyVersion("1.48.0.0")]
+[assembly: AssemblyFileVersion("1.48.0.0")]
 
 namespace HallowRemote
 {
     public static class Program
     {
-        public const string Version = "1.47";
+        public const string Version = "1.48";
         [STAThread]
         public static void Main(string[] args)
         {
@@ -58,9 +58,9 @@ namespace HallowRemote
         public static string AccentText { get { return Look.IsLight ? Look.LightTextAccent(AccentHex) : AccentHex; } }   // v1.17: the family rule (readable on Panel 2 too)
         // v1.16: light mode - each dark colour of Theme.xaml (and the few in code) and its light one; the keys stay the same
         public static readonly Dictionary<string, string> LightMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
-            { "#16121C", Look.LBg }, { "#211B2A", Look.LPanel }, { "#2E2639", Look.LPanel2 }, { "#3A3248", Look.LBorder }, { "#ECE8F4", Look.LText }, { "#8F88A0", Look.LMuted },
-            { "#C8414B", Look.LRed }, { "#E05A64", "#A82A35" }, { "#2A2333", Look.LPanel2 }, { "#55496A", "#B9AED0" }, { "#FEFEFE", "#1E1A26" }, { "#58566A", "#7F7890" },
-            { "#CDCAD6", "#FFFFFF" }, { "#6ED28C", Look.LGreen }, { "#241E2E", Look.LPanel }, { "#1A1522", Look.LPanel }, { "#A98BE0", Look.LLilac }, { "#F0BE5A", Look.LAmber }, { "#CFC8DC", "#423B50" } };   // v1.22: + the soft text of ghost buttons and pills
+            { "#22262D", "#E0E3E8" }, { "#0F1114", Look.LBg }, { "#16191D", Look.LPanel }, { "#1F2329", Look.LPanel2 }, { "#292E35", Look.LBorder }, { "#ECEEF1", Look.LText }, { "#8F959F", Look.LMuted },
+            { "#C8414B", Look.LRed }, { "#E05A64", "#A82A35" }, { "#1E2227", Look.LPanel2 }, { "#454C56", "#B7BDC8" }, { "#FEFEFE", "#16181C" }, { "#555B66", "#7E838A" },
+            { "#D3D6DB", "#FFFFFF" }, { "#6ED28C", Look.LGreen }, { "#1A1D22", Look.LPanel }, { "#131518", Look.LPanel }, { "#A98BE0", Look.LLilac }, { "#F0BE5A", Look.LAmber }, { "#C8CCD3", "#3A3F48" } };   // v1.22: + the soft text of ghost buttons and pills
         public static void LoadTheme(Application app)
         {
             string xaml;
@@ -193,26 +193,31 @@ namespace HallowRemote
             return Imaging.CreateBitmapSourceFromHIcon(ico.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
         }
 
-        // v1.22: a cleaner, calmer look (Hallow Hub 2.28) - text tabs for the pages (Phone, Permissions, Apps, Files, Settings, Help),
-        // cards without lines, quiet ghost buttons, and one accent action per page. Everything from the v1.19 sections is still there.
+        // v1.22: a cleaner, calmer look (Hallow Hub 2.28) - the pages (Phone, Permissions, Apps, Files, Phone app, Settings, Help),
+        // cards without lines, quiet ghost buttons, and one accent action per page. v1.48 (Graphite): the pages
+        // are icons in the bar on the left (Rail.cs), the page's name is at the top.
         CheckBox onSwitch; TextBlock phoneLine;
         string page = "phone";
+        TextBlock pageTitle;
         readonly Dictionary<string, ToggleButton> tabs = new Dictionary<string, ToggleButton>();
         readonly Dictionary<string, UIElement> pages = new Dictionary<string, UIElement>();
         ScrollViewer pageHost;
-        static readonly string[][] Pages = { new[] { "phone", "PHONE" }, new[] { "permissions", "PERMISSIONS" }, new[] { "apps", "APPS" }, new[] { "files", "FILES" }, new[] { "phoneapp", "PHONE APP" }, new[] { "settings", "SETTINGS" }, new[] { "help", "HELP" } };
+        // key, name, icon; Help and Settings sit at the bottom of the bar
+        static readonly string[][] Pages = { new[] { "phone", "Phone", "qrcode" }, new[] { "permissions", "Permissions", "shield-halved" }, new[] { "apps", "Apps", "rocket" }, new[] { "files", "Files", "folder-open" },
+            new[] { "phoneapp", "Phone app", "mobile-screen" }, new[] { "help", "Help", "circle-question" }, new[] { "settings", "Settings", "gear" } };
         public void ShowPage(string name)
         {
             if (!pages.ContainsKey(name)) name = "phone";
             page = name;
             foreach (var t in tabs) t.Value.IsChecked = t.Key == name;
+            if (pageTitle != null) pageTitle.Text = Pages.First(p => p[0] == name)[1];
             if (pageHost != null) { pageHost.Content = pages[name]; pageHost.ScrollToTop(); }
         }
         // a small UPPERCASE section label (Muted, semibold)
         TextBlock Head(string text, double top = 20) { return new TextBlock { Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, top, 0, 8) }; }
         TextBlock Muted(string text, double size = 11.5) { return new TextBlock { Text = text, Foreground = (Brush)FindResource("Muted"), FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) }; }
         // a card: the Panel surface, no line
-        Border Card(UIElement child, double top = 0) { return new Border { Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(16), Margin = new Thickness(0, top, 0, 0), Child = child }; }
+        Border Card(UIElement child, double top = 0) { return new Border { Background = (Brush)FindResource("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(16), Margin = new Thickness(0, top, 0, 0), Child = child }; }
         StackPanel Page() { return new StackPanel { Margin = new Thickness(24, 8, 24, 24) }; }
         Button Ghost(string text) { return new Button { Content = text, Style = (Style)FindResource("Ghost") }; }
 
@@ -220,36 +225,30 @@ namespace HallowRemote
         {
             tabs.Clear(); pages.Clear();
             var root = new DockPanel();
-            // ---- the top bar: the name, "Update to vX" when GitHub has a newer Hallow Remote, then the text tabs
-            var top = new StackPanel(); DockPanel.SetDock(top, Dock.Top);
-            var head = new DockPanel { Margin = new Thickness(20, 14, 16, 2) };
-            // v1.7: "Update to vX" appears here when GitHub has a newer Hallow Remote
+            // ---- the bar on the left: a button for each page
+            ImageSource app = null; try { app = AppIcon(); } catch { }
+            var rail = new Rail(app, "Hallow Remote"); DockPanel.SetDock(rail, Dock.Left); root.Children.Add(rail);
+            foreach (var p in Pages)
+            {
+                var key = p[0]; var t = new RailButton(p[1], p[2], null);
+                t.Click += (s, e) => ShowPage(key);
+                tabs[key] = t; (key == "settings" || key == "help" ? rail.End : rail.Pages).Children.Add(t);
+            }
+            // ---- the page's name; v1.7: "Update to vX" appears here when GitHub has a newer Hallow Remote
+            var head = new DockPanel { Margin = new Thickness(24, 14, 24, 0), MinHeight = 32 }; DockPanel.SetDock(head, Dock.Top);
             updateBtn = new Button { Style = (Style)FindResource("Accent"), Visibility = pending != null ? Visibility.Visible : Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             if (pending != null) updateBtn.Content = "Update to v" + Updater.Ver(pending.Version);
             updateBtn.Click += (s, e) => InstallUpdate();
             DockPanel.SetDock(updateBtn, Dock.Right); head.Children.Add(updateBtn);
-            var title = new StackPanel { Orientation = Orientation.Horizontal };
-            try { title.Children.Add(new Image { Source = AppIcon(), Width = 24, Height = 24, Margin = new Thickness(0, 0, 10, 0) }); } catch { }
-            title.Children.Add(new TextBlock { Text = "HALLOW", FontSize = 17, FontWeight = FontWeights.Bold, Foreground = B(Program.AccentText), VerticalAlignment = VerticalAlignment.Center });
-            title.Children.Add(new TextBlock { Text = " REMOTE", FontSize = 17, FontWeight = FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center });
-            head.Children.Add(title);
-            top.Children.Add(head);
-            var tabRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 0) };
-            foreach (var p in Pages)
-            {
-                var key = p[0]; var t = new SwitchToggle { Content = p[1], Style = (Style)FindResource("Tab") };
-                t.Click += (s, e) => ShowPage(key);
-                tabs[key] = t; tabRow.Children.Add(t);
-            }
-            top.Children.Add(new Border { Child = tabRow, BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 0, 0, 1) });
-            root.Children.Add(top);
+            pageTitle = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            head.Children.Add(pageTitle); root.Children.Add(head);
             pageHost = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             root.Children.Add(pageHost);
 
             // ---- Phone: the code, the link, on / off, your phone, how it's reached, HTTPS
             var ph = Page();
             var pair = new DockPanel();
-            var qrBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(8), Padding = new Thickness(6), Width = 152, Height = 152, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top };
+            var qrBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(6), Width = 152, Height = 152, Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Top };
             qr = new Image { Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(qr, BitmapScalingMode.NearestNeighbor);
             qrBox.Child = qr; DockPanel.SetDock(qrBox, Dock.Left); pair.Children.Add(qrBox);
             var info = new StackPanel();
@@ -384,13 +383,13 @@ namespace HallowRemote
             var pah = Head("Hallow Remote for Android", 0); pah.VerticalAlignment = VerticalAlignment.Center; pah.Margin = new Thickness(0); paHead.Children.Add(pah);
             pa.Children.Add(paHead);
             var get = new DockPanel();
-            var aqBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(8), Padding = new Thickness(5), Width = 120, Height = 120, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
+            var aqBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(5), Width = 120, Height = 120, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
             appQr = new Image { Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(appQr, BitmapScalingMode.NearestNeighbor);
             aqBox.Child = appQr; DockPanel.SetDock(aqBox, Dock.Left); get.Children.Add(aqBox);
             var gi = new StackPanel();
             gi.Children.Add(new TextBlock { Text = "Get the app, then pair it", FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
             appInfo = Muted("", 12); gi.Children.Add(appInfo);
-            gi.Children.Add(Muted("Then open it, tap Scan and point it at the code on the Phone tab. It uses the same link, code and switches as the phone page - this PC stays in charge.", 12));
+            gi.Children.Add(Muted("Then open it, tap Scan and point it at the code on the Phone page. It uses the same link, code and switches as the phone page - this PC stays in charge.", 12));
             get.Children.Add(gi);
             pa.Children.Add(Card(get));
             pa.Children.Add(Head("What the app may do"));
@@ -460,7 +459,7 @@ namespace HallowRemote
             camBox.Children.Add(Muted("Hallow Home keeps its Home Assistant token to itself, so camera pictures need a token of Hallow Remote's own: in Home Assistant, your profile > Security > Long-lived access tokens > Create token, then paste it here. It's kept encrypted for your Windows user and never leaves this PC - the phone only gets the pictures, and only while it shows them.", 11.5));
             var haUrl = new TextBox { Style = (Style)FindResource("Field"), Margin = new Thickness(0, 4, 0, 8), Text = S.HaUrl ?? "" };
             var haToken = new PasswordBox { FontSize = 12.5, Background = Brushes.Transparent, Foreground = (Brush)FindResource("Text"), CaretBrush = (Brush)FindResource("Text"), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
-            var tokenBox = new Border { Background = (Brush)FindResource("Bg"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 0, 8, 0), Height = 32, Margin = new Thickness(0, 4, 0, 8), Child = haToken };
+            var tokenBox = new Border { Background = (Brush)FindResource("Bg"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 0, 8, 0), Height = 32, Margin = new Thickness(0, 4, 0, 8), Child = haToken };
             camBox.Children.Add(Muted("Home Assistant address (blank: the one Hallow Home uses)", 11.5)); camBox.Children.Add(haUrl);
             camBox.Children.Add(Muted("Token" + (!Snap.On && Server.HasHaToken() ? " (one is saved - paste a new one to replace it)" : ""), 11.5)); camBox.Children.Add(tokenBox);
             var camState = Muted("", 11.5);
@@ -495,7 +494,7 @@ namespace HallowRemote
             var hbh = Head("Hallow Hub", 0); hbh.VerticalAlignment = VerticalAlignment.Center; hbh.Margin = new Thickness(0); hubHead.Children.Add(hbh);
             pa.Children.Add(hubHead);
             var hubGet = new DockPanel();
-            var hqBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(8), Padding = new Thickness(5), Width = 120, Height = 120, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
+            var hqBox = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(12), Padding = new Thickness(5), Width = 120, Height = 120, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
             hubQr = new Image { Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(hubQr, BitmapScalingMode.NearestNeighbor);
             hqBox.Child = hubQr; DockPanel.SetDock(hqBox, Dock.Left); hubGet.Children.Add(hqBox);
             var hgi = new StackPanel();
@@ -507,7 +506,7 @@ namespace HallowRemote
             ShowHubLink(server.Link);
             pa.Children.Add(Head("Phones with the app"));
             phonesList = new StackPanel(); pa.Children.Add(phonesList); RefreshPhones();
-            pa.Children.Add(Muted("To stop a phone, make a New link on the Phone tab - every phone then scans the new code.", 11.5));
+            pa.Children.Add(Muted("To stop a phone, make a New link on the Phone page - every phone then scans the new code.", 11.5));
             pages["phoneapp"] = pa;
 
             // ---- Settings
@@ -563,7 +562,7 @@ namespace HallowRemote
         {
             var dp = new DockPanel();
             action.Opacity = 0; action.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(action, Dock.Right); dp.Children.Add(action); dp.Children.Add(main);
-            var row = new Border { Child = dp, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 6, 8), Margin = new Thickness(-12, 0, -6, 2), Background = Brushes.Transparent };
+            var row = new Border { Child = dp, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 6, 8), Margin = new Thickness(-12, 0, -6, 2), Background = Brushes.Transparent };
             Action<bool> hot = on => { row.Background = on ? (Brush)FindResource("PanelHi") : Brushes.Transparent; action.Opacity = on ? 1 : 0; };
             row.MouseEnter += (s, e) => hot(true); row.MouseLeave += (s, e) => hot(action.IsKeyboardFocused);
             action.GotKeyboardFocus += (s, e) => hot(true); action.LostKeyboardFocus += (s, e) => hot(row.IsMouseOver);
@@ -633,7 +632,7 @@ namespace HallowRemote
             var r = Snap.On ? new Server.PhotoReceive { On = true } : Server.ReadReceive(); var ver = Snap.On ? "1.0" : Server.PhotosAppVersionShown();
             photosInfo.Text = (r == null ? "Hallow Photos isn't on this PC yet - install it to back up photos (it organises them into your Pictures folder)."
                 : r.On ? "Hallow Photos on this PC is ready to receive." : "Receiving is off in Hallow Photos on this PC.")
-                + (ver == null ? "" : " Hallow Photos " + ver + " for Android comes from this PC: open the Photos app link on your phone, then pair it with the code on the Phone tab.");
+                + (ver == null ? "" : " Hallow Photos " + ver + " for Android comes from this PC: open the Photos app link on your phone, then pair it with the code on the Phone page.");
         }
         void ShowAppLink(string l)
         {
@@ -661,7 +660,7 @@ namespace HallowRemote
             var c = HubCatalogShown(); var ver = HubShown();
             try { hubQr.Source = l == null || ver == null ? null : QrImage(l + "hub"); } catch { hubQr.Source = null; }
             hubInfo.Text = ver == null ? "Hallow Hub installs and updates all the Hallow phone apps from this PC. This copy of Hallow Remote doesn't carry it yet - it comes with the Hallow Remote download (android\\hub next to HallowRemote.exe)."
-                : "Scan this to get Hallow Hub " + ver + " for Android. It installs and updates all the Hallow phone apps from this PC - each one checked against this PC's signed app list first - and shows how each app is doing. Pair it with the code on the Phone tab.";
+                : "Scan this to get Hallow Hub " + ver + " for Android. It installs and updates all the Hallow phone apps from this PC - each one checked against this PC's signed app list first - and shows how each app is doing. Pair it with the code on the Phone page.";
             hubList.Text = c == null ? "No app list on this PC yet." : Server.HubSummary(c);
         }
         // ---- v1.28: links from the phone that wait for Hallow Browser (it wasn't open) - Open starts it only because you clicked
@@ -720,7 +719,7 @@ namespace HallowRemote
             var sp = new StackPanel();
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             try { head.Children.Add(new Image { Source = AppIcon(), Width = 18, Height = 18, Margin = new Thickness(0, 0, 8, 0) }); } catch { }
-            head.Children.Add(new TextBlock { Text = "HALLOW REMOTE", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new TextBlock { Text = "Hallow Remote", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center });
             sp.Children.Add(head);
             sp.Children.Add(new TextBlock { Text = what == "sleep" ? "Your phone is putting this PC to sleep" : "Your phone is shutting this PC down", FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             var left = new TextBlock { Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 2, 0, 12), TextWrapping = TextWrapping.Wrap };
@@ -728,7 +727,7 @@ namespace HallowRemote
             var cancel = new Button { Content = "Cancel", Style = (Style)FindResource("Accent"), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 96 };
             cancel.Click += (s, e) => { server.CancelPower("pc"); w.Close(); };
             sp.Children.Add(cancel);
-            w.Content = new Border { Background = (Brush)FindResource("Panel"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(18, 14, 18, 16), Child = sp };
+            w.Content = new Border { Background = (Brush)FindResource("Panel"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 14, 18, 16), Child = sp };
             Action tick = () => { var n = Math.Max(0, (int)Math.Ceiling((at - DateTime.Now).TotalSeconds)); left.Text = (what == "sleep" ? "Sleeping" : "Shutting down") + " in " + n + (n == 1 ? " second" : " seconds") + " - unless you cancel."; };
             tick();
             if (!Snap.On)

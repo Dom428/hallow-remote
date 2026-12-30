@@ -7,6 +7,10 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.48
+- A new look: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left
+  (hover for the name). The page on your phone is unchanged.
+
 WHAT'S NEW IN 1.47
 - With Hallow Photos 1.4: albums from your phone in Hallow Photos for Android 1.8 (make, rename and delete albums, add
   photos and take them out), and your PC's Trash: see what's in it, restore, or move photos there.
