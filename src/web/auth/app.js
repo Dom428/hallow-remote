@@ -8,7 +8,7 @@ import { qrSvg } from './qrcode.js';
 import { decodeImage } from './qr.js';
 import { parseAny, transferIds, openTransfer, normalizeCode, mirrorKeyFrom, sealMirror, GoogleCollector, googleLinks } from './importers.js';
 
-export const VERSION = '1.3';
+export const VERSION = '1.4';
 const $ = id => document.getElementById(id);
 const vault = new Vault(idbStorage());
 let csrf = null, online = false, hello = null, installEvt = null, cfg = {}, storageState = { supported: false, persisted: false, asked: 0 };
@@ -36,7 +36,7 @@ function show(view) { for (const v of ['v_lock', 'v_main', 'v_sheet']) $(v).clas
 // ---- accent (the Hallow accent from the PC, kept on the phone for offline use) - never anything secret in localStorage
 function lum(hx) { const v = [1, 3, 5].map(i => { const c = parseInt(hx.substr(i, 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
 const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-function darken(hx) { let [r, g, b] = [1, 3, 5].map(i => parseInt(hx.substr(i, 2), 16)); let cur = hx; let n = 0; while ((contrast(cur, '#ffffff') < 4.5 || contrast(cur, '#f6f4fa') < 4.5) && n++ < 100) { r *= 0.96; g *= 0.96; b *= 0.96; cur = '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); } return cur; }
+function darken(hx) { let [r, g, b] = [1, 3, 5].map(i => parseInt(hx.substr(i, 2), 16)); let cur = hx; let n = 0; while ((contrast(cur, '#ffffff') < 4.5 || contrast(cur, '#f5f6f8') < 4.5) && n++ < 100) { r *= 0.96; g *= 0.96; b *= 0.96; cur = '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); } return cur; }
 function applyAccent(hx) {
   if (!/^#[0-9a-f]{6}$/i.test(hx || '')) hx = '#f07820';
   const r = document.documentElement.style, light = matchMedia('(prefers-color-scheme: light)').matches;

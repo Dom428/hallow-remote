@@ -1,33 +1,33 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#16121c">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0f1114">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hallow">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="app-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Hallow</title>
 <style>
-:root{--accent:#f07820;--on-accent:#1a0e04;--accent-text:#f07820;--game:#f07820;--shadow:#000a;--pill-bg:#6ed28c;--pill-fg:#0e2416;--good-text:#6ed28c;--warn-text:#f0be5a;--bg:#16121c;--panel:#211b2a;--btn:#2a2333;--line2:#2e2639;--line:#3a3248;--pop:#241e2e;--note:#2a2238;--note-line:#4a3d60;--text:#ece8f4;--muted:#8f88a0;--soft:#c0b8d0;--lilac:#a98be0;--green:#6ed28c;--amber:#f0be5a;--red:#ff6b6b;--redfill:#e0424c;--alertbg:#2e1a22;--dotoff:#5a5366;--blue:#5ab4f0;--on-green:#0e2416;color-scheme:dark}
+:root{--accent:#f07820;--on-accent:#1a0e04;--accent-text:#f07820;--game:#f07820;--shadow:#000a;--pill-bg:#6ed28c;--pill-fg:#0e2416;--good-text:#6ed28c;--warn-text:#f0be5a;--bg:#0f1114;--panel:#16191d;--btn:#1f2329;--line2:#22262c;--line:#292e35;--pop:#1b1f24;--note:#1f2329;--note-line:#3a4048;--text:#eceef1;--muted:#8f959f;--soft:#c8ccd3;--lilac:#a98be0;--green:#6ed28c;--amber:#f0be5a;--red:#ff6b6b;--redfill:#e0424c;--alertbg:#2b1a1d;--dotoff:#555b65;--blue:#5ab4f0;--on-green:#0e2416;color-scheme:dark}
 /* v1.16: light mode (the phone's setting, or the choice on Home) - the Hallow light palette */
-:root.light{--game:#b5540c;--shadow:#1e1a2633;--pill-bg:#d7f0e0;--pill-fg:#145c33;--good-text:#1b7f47;--warn-text:#9c6300;--bg:#f6f4fa;--panel:#ffffff;--btn:#eeeaf5;--line2:#dad3e6;--line:#dad3e6;--pop:#ffffff;--note:#ffffff;--note-line:#dad3e6;--text:#1e1a26;--muted:#6b6478;--soft:#4f4860;--lilac:#7a5cc0;--green:#1b7f47;--amber:#a66a00;--red:#c2333f;--redfill:#c2333f;--alertbg:#fbeaec;--dotoff:#b8b0c6;--blue:#1f6fb0;--on-green:#ffffff;color-scheme:light}
+:root.light{--game:#b5540c;--shadow:#16181c33;--pill-bg:#d7f0e0;--pill-fg:#145c33;--good-text:#1b7f47;--warn-text:#9c6300;--bg:#f5f6f8;--panel:#ffffff;--btn:#ebedf1;--line2:#d9dde3;--line:#d9dde3;--pop:#ffffff;--note:#ffffff;--note-line:#d9dde3;--text:#16181c;--muted:#5f6570;--soft:#363b44;--lilac:#7a5cc0;--green:#1b7f47;--amber:#a66a00;--red:#c2333f;--redfill:#c2333f;--alertbg:#fbeaec;--dotoff:#b5bac2;--blue:#1f6fb0;--on-green:#ffffff;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.35 "Segoe UI",system-ui,-apple-system,sans-serif;padding:16px 14px calc(30px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-h1{margin:0;font-size:20px;color:var(--accent-text);letter-spacing:.5px}h1 span{color:var(--text);font-weight:300}
+h1{margin:0;font-size:20px;color:var(--text);letter-spacing:.5px}h1 span{color:var(--text);font-weight:300}
 .sub{color:var(--muted);font-size:13px}
 h2{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin:24px 4px 8px}
-.card{background:var(--panel);border-radius:10px;padding:16px}
+.card{background:var(--panel);border-radius:12px;padding:16px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 /* v1.45: an on / off switch (a 52 x 44 tap area around the track), and Mixer rows that fit narrow phones - sliders shrink, an app's Mute and Move go on their own line */
 .swr{display:flex;align-items:center;gap:12px}.swr>div{flex:1;min-width:0}
 .sw{flex:none;width:52px;height:44px;padding:9px 0;border:0;background:none}.sw i{display:block;position:relative;height:26px;border-radius:13px;background:var(--muted)}.sw i:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--panel);transition:left .15s}.sw[aria-checked=true] i{background:var(--accent-text)}.sw[aria-checked=true] i:after{left:29px}
-.stat{background:var(--panel);border-radius:10px;padding:10px 8px;text-align:center}.stat b{display:block;font-size:19px}.stat small{color:var(--muted);font-size:12px}
+.stat{background:var(--panel);border-radius:12px;padding:10px 8px;text-align:center}.stat b{display:block;font-size:19px}.stat small{color:var(--muted);font-size:12px}
 .warn{color:var(--warn-text)}.bad{color:var(--red)}
-.mic{display:block;width:100%;margin-top:12px;border:0;border-radius:10px;padding:16px;font-size:17px;font-weight:600;background:var(--btn);color:var(--text)}
+.mic{display:block;width:100%;margin-top:12px;border:0;border-radius:12px;padding:16px;font-size:17px;font-weight:600;background:var(--btn);color:var(--text)}
 .mic.on{background:var(--redfill);color:#fff}
 .row{display:flex;align-items:center;gap:10px;margin:10px 0}
 .row .n{width:86px;font-weight:600}.row .p{width:44px;text-align:right;color:var(--muted);font-size:13px}
 input[type=range]{flex:1;min-width:0;accent-color:var(--c,var(--accent));height:28px}:root.light input[type=range]{accent-color:var(--c,var(--accent-text))}
-.btn{border:0;border-radius:8px;padding:9px 14px;background:var(--btn);color:var(--text);font-weight:600;font-size:14px}
+.btn{border:0;border-radius:12px;padding:9px 14px;background:var(--btn);color:var(--text);font-weight:600;font-size:14px}
 .btn.m{min-width:64px}.btn.on{background:var(--redfill);color:#fff}.btn.go{background:var(--accent);color:var(--on-accent)}
 /* v1.22 (Hallow Hub 2.28 look): one accent action per screen; the rest quiet - ghost (no fill), sel (a choice that's on: filled with the text colour), warnt (red text) */
 .btn.ghost{background:transparent;color:var(--soft)}.btn.sel{background:var(--text);color:var(--bg)}.btn.warnt{color:var(--red)}
@@ -35,16 +35,16 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--c,var(--accent));height:
 .dc .btn.chip{min-height:38px;padding:4px 12px;font-size:13px}#c_clock .chips{margin-top:8px}.wc small{color:var(--muted);font-size:12px;margin-left:4px}.wc b{font-variant-numeric:tabular-nums;font-weight:600}   /* v1.42: Hallow Clock's card */
 .np .t{font-weight:700;font-size:16px}.np .a{color:var(--muted);font-size:13px;margin:2px 0 10px}.np .b{display:flex;gap:8px}
 .games{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.g{position:relative;border-radius:10px;overflow:hidden;background:var(--btn);aspect-ratio:460/215;border:0;padding:0;color:#fff;text-align:left}
+.g{position:relative;border-radius:12px;overflow:hidden;background:var(--btn);aspect-ratio:460/215;border:0;padding:0;color:#fff;text-align:left}
 .g img{width:100%;height:100%;object-fit:cover;display:block}.g span{position:absolute;left:8px;bottom:6px;right:8px;font-size:13px;font-weight:600;text-shadow:0 1px 4px #000}
-.g .pl{position:absolute;top:6px;left:6px;background:var(--pill-bg);color:var(--pill-fg);font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px}
+.g .pl{position:absolute;top:6px;left:6px;background:var(--pill-bg);color:var(--pill-fg);font-size:11px;font-weight:700;border-radius:12px;padding:2px 7px}
 .g .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-weight:700}
 .off{color:var(--muted);font-size:14px}
-#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--pop);border:0;box-shadow:0 8px 28px var(--shadow);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--pop);border:0;box-shadow:0 8px 28px var(--shadow);border-radius:12px;padding:10px 16px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
 #toast.show{opacity:1}
 .session{display:flex;align-items:center;justify-content:space-between}
 .clip{display:flex;gap:12px;align-items:center;width:100%;background:none;border:0;color:var(--text);padding:8px 0;text-align:left;font:inherit}
-.clip img,.clip .ni{width:96px;height:54px;border-radius:8px;object-fit:cover;background:var(--btn);flex:none}
+.clip img,.clip .ni{width:96px;height:54px;border-radius:12px;object-fit:cover;background:var(--btn);flex:none}
 .clip b{display:block;font-size:14px}.clip small{color:var(--muted);font-size:12px}
 .vg{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px}.vg span{color:var(--muted);font-size:13px;text-align:right}
 .power{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.power .btn{padding:14px 6px}
@@ -53,10 +53,10 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--c,var(--accent));height:
 .tabs{display:flex;gap:2px;margin:0 -14px 16px;padding:0 6px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line2)}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:0 0 auto;position:relative;border:0;border-radius:0;padding:12px 10px;background:none;color:var(--muted);font-weight:600;font-size:13px;letter-spacing:.4px;text-transform:uppercase}.tabs button.on{color:var(--text)}.tabs button.on::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:3px;border-radius:2px;background:var(--accent-text)}
 .big{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.big .stat{padding:18px 8px}.big .stat b{font-size:34px;font-weight:700}.big .stat small{font-size:13px}
 .src{color:var(--muted);font-size:12px;margin:10px 2px 0}
-.mine{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.mine .btn{padding:20px 8px;font-size:15px;min-height:72px;background:var(--panel);border-radius:10px}.mine .btn.on{background:var(--redfill)}
-.ed{display:flex;gap:6px;align-items:center;margin:8px 0}.ed input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:9px;font:inherit}.ed small{color:var(--muted);font-size:11px;display:block}
-select{background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:9px;font:inherit;flex:1;min-width:0}
-#pad{height:46vh;min-height:240px;background:var(--panel);border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;touch-action:none;user-select:none;-webkit-user-select:none}
+.mine{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.mine .btn{padding:20px 8px;font-size:15px;min-height:72px;background:var(--panel);border-radius:12px}.mine .btn.on{background:var(--redfill)}
+.ed{display:flex;gap:6px;align-items:center;margin:8px 0}.ed input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line2);border-radius:12px;color:var(--text);padding:9px;font:inherit}.ed small{color:var(--muted);font-size:11px;display:block}
+select{background:var(--bg);border:1px solid var(--line2);border-radius:12px;color:var(--text);padding:9px;font:inherit;flex:1;min-width:0}
+#pad{height:46vh;min-height:240px;background:var(--panel);border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;touch-action:none;user-select:none;-webkit-user-select:none}
 .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.row3 .btn{padding:16px 4px}
 .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}.keys .btn{padding:12px 4px;font-size:13px}
 #player{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:5}
@@ -64,28 +64,28 @@ select{background:var(--bg);border:1px solid var(--line2);border-radius:8px;colo
 /* v1.13: home dashboard, notices, install card, splash; a sideways swipe switches tabs, never goes back a page */
 html,body{overscroll-behavior-x:none}
 .dash{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.dc{background:var(--panel);border-radius:10px;padding:16px;min-width:0}.dc.full{grid-column:1/-1}
+.dc{background:var(--panel);border-radius:12px;padding:16px;min-width:0}.dc.full{grid-column:1/-1}
 .dc h3{margin:0 0 6px;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.8px;text-transform:uppercase}
 .dv{font-size:26px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}.dv.good{color:var(--good-text)}
 .dc .btn{min-height:52px;font-size:15px}.dbtns{display:flex;gap:8px;margin-top:12px}.dbtns .btn{flex:1;min-width:0}
 .dc.alert{background:var(--alertbg);box-shadow:inset 3px 0 0 var(--redfill)}
 button.dc{font:inherit;color:inherit;text-align:left;width:100%;border:0}.dc.micon{background:var(--redfill);color:#fff}.dc.micon h3{color:#fff}
-.dclip{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--btn);border:0;padding:0;margin:4px 0 8px}
+.dclip{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--btn);border:0;padding:0;margin:4px 0 8px}
 .dclip img{width:100%;height:100%;object-fit:cover;display:block}.dclip .pb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;color:#fff;text-shadow:0 2px 10px #000}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--dotoff);vertical-align:middle}.dot.waiting{background:var(--green)}.dot.busy{background:var(--amber)}.dot.unknown{background:transparent;border:1.5px solid var(--muted);width:7px;height:7px}.dot.stale{background:var(--muted);opacity:.45}
 .pcr{display:flex;align-items:center;gap:8px;margin:8px 0}.pcr b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.pcr .btn{min-height:44px;font-size:14px;flex:0 0 auto}.pcn{flex:1;min-width:0;display:flex;flex-direction:column}.pcn small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thr{margin:8px 0;padding-top:8px;border-top:1px solid var(--line2)}.thn{overflow-wrap:anywhere}
 .apr{display:flex;align-items:center;gap:8px;margin:2px 0 8px 14px;font-size:13px}.apr .an{width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}.apr input[type=range]{height:24px}.apr .btn{min-height:36px;padding:6px 10px;font-size:13px}
-.apr select{background:var(--btn);color:var(--text);border:0;border-radius:8px;padding:7px 4px;font-size:13px;max-width:84px}
+.apr select{background:var(--btn);color:var(--text);border:0;border-radius:12px;padding:7px 4px;font-size:13px;max-width:84px}
 @media(max-width:400px){.row{gap:8px}.row .n{width:60px}.row .p{width:40px}.row .btn.m{padding:9px 8px;min-width:62px}
 .apr{flex-wrap:wrap}.apr input[type=range]{flex:1 1 calc(100% - 130px)}.apr .btn{margin-left:auto}}
 .warn{color:var(--warn-text)}.good{color:var(--good-text)}.kv{display:flex;justify-content:space-between;margin:6px 0}.kv span{color:var(--muted)}
-.pill{display:inline-block;background:var(--pill-bg);color:var(--pill-fg);font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px;margin-bottom:6px}
+.pill{display:inline-block;background:var(--pill-bg);color:var(--pill-fg);font-size:11px;font-weight:700;border-radius:12px;padding:2px 8px;margin-bottom:6px}
 #notes{position:fixed;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;z-index:7;display:flex;flex-direction:column;gap:8px;pointer-events:none}
-.note{pointer-events:auto;background:var(--note);border:0;border-radius:10px;padding:11px 14px 11px 17px;box-shadow:inset 3px 0 0 var(--accent),0 8px 28px var(--shadow);animation:nin .25s ease-out}
+.note{pointer-events:auto;background:var(--note);border:0;border-radius:12px;padding:11px 14px 11px 17px;box-shadow:inset 3px 0 0 var(--accent),0 8px 28px var(--shadow);animation:nin .25s ease-out}
 .note.bad{box-shadow:inset 3px 0 0 var(--red),0 8px 28px var(--shadow)}.note b{display:block;font-size:15px}.note small{color:var(--soft);font-size:13px}
 @keyframes nin{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
 #splash{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:opacity .35s}
-#splash img{width:112px;height:112px}#splash b{color:var(--accent-text);letter-spacing:2px;font-size:18px}#splash.gone{opacity:0;pointer-events:none}
+#splash img{width:112px;height:112px}#splash b{color:var(--text);letter-spacing:2px;font-size:18px}#splash.gone{opacity:0;pointer-events:none}
 #player .bar{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;color:var(--text)}
 /* v1.18: the newer apps (Apps tab) and Hallow Torrents (Torrents tab) */
 .grp{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grp .dc{min-height:0}
@@ -95,9 +95,9 @@ button.dc{font:inherit;color:inherit;text-align:left;width:100%;border:0}.dc.mic
 .tbar{height:6px;background:var(--btn);border-radius:4px;overflow:hidden;margin:6px 0 4px}.tbar i{display:block;height:100%;background:var(--accent-text)}
 .tr{padding:10px 0}.tr .tn{font-weight:600;font-size:14px;overflow-wrap:anywhere}.tr .tl{display:flex;justify-content:space-between;align-items:center;gap:8px}.tr .tl .sub{flex:1;min-width:0}.tl.two{flex-wrap:wrap}.tl.two .sub{flex:1 1 200px}.tr .btn{min-height:40px;flex:0 0 auto}
 .tr.dim .tn{color:var(--muted)}
-textarea.in,input.in{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:9px;font:inherit}
+textarea.in,input.in{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:12px;color:var(--text);padding:9px;font:inherit}
 .frm{display:flex;gap:8px;margin-top:8px}.frm .btn{flex:0 0 auto}
-.banner{background:var(--panel);box-shadow:inset 3px 0 0 var(--amber);border-radius:10px;padding:12px 14px 12px 17px;margin-bottom:10px}.banner b{color:var(--warn-text)}
+.banner{background:var(--panel);box-shadow:inset 3px 0 0 var(--amber);border-radius:12px;padding:12px 14px 12px 17px;margin-bottom:10px}.banner b{color:var(--warn-text)}
 .feedc{display:flex;align-items:center;gap:8px;margin-top:10px}.feedc .n{font-size:22px;font-weight:700;min-width:28px;text-align:center}
 .btn.danger{background:var(--redfill);color:#fff}
 a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
@@ -118,7 +118,7 @@ function textAccent(hex) {
   function f(p, q, t) { if (t < 0) t += 1; if (t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }
   function hx(v) { return ('0' + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2); }
   var cur = hex.toLowerCase();
-  while ((contrastOf(cur, '#ffffff') < 4.5 || contrastOf(cur, '#f6f4fa') < 4.5) && l > 0) {
+  while ((contrastOf(cur, '#ffffff') < 4.5 || contrastOf(cur, '#f5f6f8') < 4.5) && l > 0) {
     l = Math.max(0, l - 0.005);
     if (!s) cur = '#' + hx(l) + hx(l) + hx(l); else { var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; cur = '#' + hx(f(p, q, h + 1 / 3)) + hx(f(p, q, h)) + hx(f(p, q, h - 1 / 3)); }
   }
@@ -129,7 +129,7 @@ function applyLook() {
   r.classList.toggle('light', light);
   var a = (r.style.getPropertyValue('--accent') || '#f07820').trim();
   r.style.setProperty('--accent-text', light ? textAccent(a) : a);
-  var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', light ? '#f6f4fa' : '#16121c');
+  var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', light ? '#f5f6f8' : '#0f1114');
 }
 function setLook(p) { lookPref = p; try { if (p == 'auto') localStorage.removeItem('hallowLook'); else localStorage.setItem('hallowLook', p); } catch (e) { } applyLook(); if (window.renderLookCfg) renderLookCfg(); }
 if (lookMq) { if (lookMq.addEventListener) lookMq.addEventListener('change', applyLook); else if (lookMq.addListener) lookMq.addListener(applyLook); }
@@ -157,8 +157,8 @@ applyLook();
 <div id="np"></div>
 <div id="sysmedia"></div>
 <div id="apps"></div>
-<div id="clipcard" style="display:none"><h2>Send to your PC</h2><div class="card"><textarea id="cliptext" rows="3" maxlength="2000" placeholder="Text, a link, a code... it goes on the PC clipboard" style="width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:9px;font:inherit;resize:vertical"></textarea><button class="btn" style="width:100%;margin-top:8px" onclick="sendClip()">Copy to the PC clipboard</button></div></div>
-<div id="peekcard" style="display:none"><h2>Screen peek</h2><div class="card"><button class="btn" style="width:100%" id="peekbtn" onclick="peek()">Peek at the screen</button><a id="peeklink" target="_blank"><img id="peekimg" alt="" style="display:none;width:100%;border-radius:10px;margin-top:10px"></a><div class="sub" style="margin-top:6px">One picture each time you tap. Your PC shows that you looked.</div></div></div>
+<div id="clipcard" style="display:none"><h2>Send to your PC</h2><div class="card"><textarea id="cliptext" rows="3" maxlength="2000" placeholder="Text, a link, a code... it goes on the PC clipboard" style="width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:12px;color:var(--text);padding:9px;font:inherit;resize:vertical"></textarea><button class="btn" style="width:100%;margin-top:8px" onclick="sendClip()">Copy to the PC clipboard</button></div></div>
+<div id="peekcard" style="display:none"><h2>Screen peek</h2><div class="card"><button class="btn" style="width:100%" id="peekbtn" onclick="peek()">Peek at the screen</button><a id="peeklink" target="_blank"><img id="peekimg" alt="" style="display:none;width:100%;border-radius:12px;margin-top:10px"></a><div class="sub" style="margin-top:6px">One picture each time you tap. Your PC shows that you looked.</div></div></div>
 <div id="mixer"></div>
 <div id="games"></div>
 <div id="session"></div>
@@ -514,7 +514,7 @@ function renderKeys(s, msg) {
   if (!k.copy) { box.innerHTML = '<div class="card"><b>Phone copy is off</b><div class="sub" style="margin-top:6px">In Hallow Keys on your PC: Settings &gt; App &gt; turn on <b>Phone copy for Hallow Remote</b>.</div></div>'; return; }
   if (!hk) {
     box.innerHTML = '<div class="card"><b>Hallow Keys</b><div class="sub" style="margin:4px 0 10px">Your copy' + (k.made ? ' from ' + esc(k.made) : '') + '. Your master password stays on this phone.</div>' +
-      '<input id="hkpw" type="password" autocomplete="current-password" placeholder="Master password" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;font:inherit">' +
+      '<input id="hkpw" type="password" autocomplete="current-password" placeholder="Master password" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:11px;font:inherit">' +
       '<button class="btn go" style="width:100%;margin-top:10px" id="hkgo" onclick="hkUnlock()">Unlock</button><div class="sub" id="hkmsg" style="margin-top:8px">' + esc(msg || '') + '</div></div>';
     el('hkpw').addEventListener('keydown', function (e) { if (e.key === 'Enter') hkUnlock(); });
     return;
@@ -627,7 +627,7 @@ function hkOrigVal(o, k) {
   return o[k] == null ? '' : String(o[k]);
 }
 function hkInput(k, label, kind, v) {
-  var st = 'width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:9px;font:inherit';
+  var st = 'width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:9px;font:inherit';
   var h = '<div style="margin:9px 0"><div class="sub">' + esc(label) + '</div>';
   if (kind === 'area' || kind === 'lines') return h + '<textarea id="hkf_' + k + '" rows="' + (kind === 'lines' ? 2 : 4) + '" style="' + st + '">' + esc(v) + '</textarea></div>';
   var secret = kind === 'pw' || kind === 'secret';

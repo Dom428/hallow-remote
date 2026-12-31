@@ -36,6 +36,7 @@ The PC side is a small tray app that serves a phone web page (add it to your hom
 
 ## What's new
 
+- **1.49** - **The new look on the phone page too**: the page your phone opens in its browser, and Hallow Authenticator 1.4, have the same neutral greys and rounder corners as the PC window.
 - **1.48** - **A new look for the PC window**: neutral black or clean white, rounder corners, and the pages as icons in a slim bar on the left (hover for the name). The phone page and the apps on your phone are unchanged.
 - **1.47** - **Albums and the PC's Trash from the phone** (Hallow Photos 1.4 or newer, Hallow Photos for Android 1.8): `api/photos/hello` adds `editV`, `canEdit` and `editWhy` (why not, in plain words); `POST api/photos/album` (`op=new|add|remove|rename|delete`), `POST api/photos/trash` (`op=put|restore`), `GET api/photos/trash?skip=` and `api/photos/trash-thumb/<id>`. Ids only, never a path; the same link code, CSRF token, same-origin rule, switch and pause as hearts, at most 200 photos a request and 60 changes a minute. Hallow Photos checks and does each change; there is no request that deletes for good.
 - **1.46** - **Start now for a torrent from the phone** (Hallow Torrents 1.19 or newer, Hallow Remote for Android 1.22): a torrent waiting in the queue gets *Start now*, and *Back in queue* once started. `api/torrents` adds `forced` per torrent; `POST api/act app=tor do=force id=<id> on=on|off` sends the pipe line `force <hash> on|off`. The VPN lock still decides whether anything runs. Switches in the window also work for screen readers.

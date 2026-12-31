@@ -68,7 +68,7 @@ namespace HallowRemote
             return js.Serialize(new Dictionary<string, object> {
                 { "id", b }, { "name", "Hallow Remote" }, { "short_name", "Hallow" }, { "description", "Your phone as a remote for your PC and the Hallow apps" },
                 { "start_url", b + "?app=1" }, { "scope", b }, { "display", "standalone" }, { "orientation", "portrait" },
-                { "background_color", "#16121c" }, { "theme_color", "#16121c" },
+                { "background_color", "#0f1114" }, { "theme_color", "#0f1114" },
                 { "icons", new[] { icon("app-192.png", 192, "any"), icon("app-512.png", 512, "any"), icon("app-mask-192.png", 192, "maskable"), icon("app-mask-512.png", 512, "maskable") } },
                 { "shortcuts", new[] {
                     new Dictionary<string, object> { { "name", "Home" }, { "url", b + "?tab=dash" } },

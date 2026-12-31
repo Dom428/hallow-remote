@@ -7,6 +7,9 @@ HOW TO INSTALL
 4. Scan the code it shows with your phone's camera, then "Add to Home screen".
    If Windows asks whether Hallow Remote can use the network, allow private networks.
 
+WHAT'S NEW IN 1.49
+- The page your phone opens in its browser, and Hallow Authenticator, have the new look too: calm greys and rounder corners.
+
 WHAT'S NEW IN 1.48
 - A new look: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left
   (hover for the name). The page on your phone is unchanged.
